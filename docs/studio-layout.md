@@ -38,3 +38,12 @@ O código procura estes nomes. Se mudar no Studio, atualize aqui.
 
 Modo: o servidor grava `Workspace.Mode` ("lobby"/"match"). No Studio, `Workspace.ForceMode = "match"` testa a fase 1-1 do mapa `praia`.
 O servidor grava o atributo `Status` (ex.: "2/4 · 12 s") em cada `CapsuleN`; o cliente desenha o texto.
+
+### Lugares altos (spec 011)
+- Cada `ServerStorage.Maps.<mapId>` tem a pasta `HighGround/`. Cada item é uma Part:
+  - nome `HighGround1..n`, tamanho 12×8×12, apoiada no chão (y = 0);
+  - atributo `TopY` = 8 (altura do topo);
+  - filhos: `Top`, a tampa colorida sem colisão, e `Step` (degraus decorativos).
+- Plataforma para o código: `center` = Position (x, z), `size` = Size (x, z), `topY` = atributo TopY.
+- Quantidade: praia = 5, floresta = 6, cidade = 6.
+- Os `Slots/` antigos continuam lá até a 011 trocar o código. A 011 apaga essa pasta.
