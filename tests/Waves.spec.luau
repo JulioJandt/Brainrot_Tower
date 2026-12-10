@@ -1,6 +1,7 @@
 --!strict
 local H = require("./harness")
 local Waves = require("../src/shared/Waves")
+local Stages = require("../src/shared/Stages")
 
 local function countOf(spawns, enemy: string): number
 	local n = 0
@@ -57,6 +58,21 @@ H.describe("Waves", function()
 			Waves.build(bad)
 		end).toThrow()
 	end)
+
+	H.it(
+		"AC-5 build com lista de fase: 14 ondas válidas, mas 0, 15, -1, 2.5, NaN e inf dão erro",
+		function()
+			local list = Stages.get("praia", 1).waves
+			H.expect(#Waves.build(14, list) > 0).toBe(true)
+			H.expect(#Waves.build(1, list) > 0).toBe(true)
+			local bads: { number } = { 0, 15, -1, 2.5, 0 / 0, math.huge }
+			for _, bad in bads do
+				H.expect(function()
+					Waves.build(bad, list)
+				end).toThrow()
+			end
+		end
+	)
 end)
 
 return nil

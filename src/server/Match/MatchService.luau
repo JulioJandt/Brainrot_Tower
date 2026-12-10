@@ -17,6 +17,8 @@ local Missions = require(Shared:WaitForChild("Missions")) :: any
 local Daily = require(Shared:WaitForChild("Daily")) :: any
 local MatchRequest = require(Shared:WaitForChild("MatchRequest")) :: any
 local StagesConfig = require(Shared:WaitForChild("Config"):WaitForChild("Stages")) :: any
+local Strings = require(Shared:WaitForChild("Strings")) :: any
+local EnemiesConfig = require(Shared:WaitForChild("Config"):WaitForChild("Enemies")) :: any
 local DataService = require(script.Parent.Parent:WaitForChild("Common"):WaitForChild("DataService")) :: any
 
 local COLORS: { [string]: Color3 } = {
@@ -257,16 +259,48 @@ function MatchService.sell(player: Player, slotId: number): boolean
 	return true
 end
 
+-- Chefão: modelo maior, coroa e atributos lidos pelo Hud/Effects (Boss, BossName, BossHealth/BossMax).
+local function makeBossModel(e: any, def: any): BasePart
+	local scale = def.scale or 2
+	local p = e.pos
+	local color = if def.worldBoss then Color3.fromRGB(170, 60, 230) else Color3.fromRGB(255, 140, 40)
+	local part = makePart(e.id, color, Vector3.new(2, 3, 2) * scale, Vector3.new(p.x, p.y + 1.5 * scale, p.z))
+	part.Material = Enum.Material.Neon
+	part:SetAttribute("Boss", true)
+	part:SetAttribute("BossWorld", def.worldBoss == true)
+	part:SetAttribute("BossName", def.name)
+	part:SetAttribute("BossMax", e.health)
+	part:SetAttribute("BossHealth", e.health)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Crown"
+	gui.Size = UDim2.fromOffset(80, 60)
+	gui.StudsOffset = Vector3.new(0, part.Size.Y / 2 + 2, 0)
+	gui.AlwaysOnTop = true
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Text = Strings.BossCrown
+	label.Parent = gui
+	gui.Parent = part
+	return part
+end
+
 local function handleEvent(ev: any)
 	if ev.kind == "spawn" then
 		local e = ev.enemy
 		local p = e.pos
-		models[e.uid] = makePart(
-			e.id,
-			COLORS[e.id] or Color3.new(1, 1, 1),
-			Vector3.new(2, 3, 2),
-			Vector3.new(p.x, p.y + 1.5, p.z)
-		)
+		local def = EnemiesConfig[e.id]
+		if def and def.boss then
+			models[e.uid] = makeBossModel(e, def)
+		else
+			models[e.uid] = makePart(
+				e.id,
+				COLORS[e.id] or Color3.new(1, 1, 1),
+				Vector3.new(2, 3, 2),
+				Vector3.new(p.x, p.y + 1.5, p.z)
+			)
+		end
 	elseif ev.kind == "kill" or ev.kind == "leak" then
 		if ev.kind == "kill" and type(ev.owner) == "number" then
 			kills[ev.owner] = (kills[ev.owner] or 0) + 1
@@ -277,6 +311,9 @@ local function handleEvent(ev: any)
 			if ev.kind == "kill" then
 				-- o cliente mostra "+💰" e toca o som; o modelo some logo depois
 				m:SetAttribute("Reward", Economy.reward(ev.enemy.id))
+				if m:GetAttribute("Boss") then
+					m:SetAttribute("BossHealth", 0)
+				end
 				m:SetAttribute("Killed", true)
 				m.Transparency = 1
 				Debris:AddItem(m, 0.6)
@@ -354,7 +391,10 @@ function MatchService.start(mapId: string, stageNumber: number, onEnd: (() -> ()
 		for _, e in state.enemies do
 			local m = models[e.uid]
 			if m then
-				m.Position = Vector3.new(e.pos.x, e.pos.y + 1.5, e.pos.z)
+				m.Position = Vector3.new(e.pos.x, e.pos.y + m.Size.Y / 2, e.pos.z)
+				if m:GetAttribute("Boss") then
+					m:SetAttribute("BossHealth", math.max(0, e.health))
+				end
 			end
 		end
 	end)

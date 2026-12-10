@@ -1,6 +1,7 @@
 --!strict
 local H = require("./harness")
 local Match = require("../src/shared/Match")
+local Stages = require("../src/shared/Stages")
 
 -- Caminho de 10 studs; 1 slot. Intermissão de 8 s; onda 1 = 5 Grunts (1 de dano cada).
 local function newMatch()
@@ -300,6 +301,69 @@ H.describe("Match melhorar e vender (009)", function()
 			H.expect(places > 0 and upgrades > 0 and sells > 0).toBe(true)
 		end
 	)
+end)
+
+-- AC-4 (010): caminho real da Praia e "jogador simples" que coloca torres em posições fixas
+-- (10 slots: 2 iniciais + lista de 8) e melhora as torres. Uma colocação por onda, se houver moedas.
+H.describe("Match fase 1-1 e 1-2 (010 AC-4)", function()
+	local WAYPOINTS = {
+		{ x = -90, y = 0, z = -30 },
+		{ x = -30, y = 0, z = -30 },
+		{ x = -30, y = 0, z = 30 },
+		{ x = 30, y = 0, z = 30 },
+		{ x = 30, y = 0, z = -20 },
+		{ x = 85, y = 0, z = -20 },
+	}
+	-- slots 1 e 2 = torres iniciais; 3..10 = lista fixa de colocações (um de cada lado de cada segmento)
+	local SLOTS = {
+		[1] = { x = -60, y = 0, z = -21 },
+		[2] = { x = 0, y = 0, z = 21 },
+		[3] = { x = -60, y = 0, z = -39 },
+		[4] = { x = -39, y = 0, z = 0 },
+		[5] = { x = -21, y = 0, z = 0 },
+		[6] = { x = 21, y = 0, z = 5 },
+		[7] = { x = 39, y = 0, z = 5 },
+		[8] = { x = 0, y = 0, z = 39 },
+		[9] = { x = 57.5, y = 0, z = -11 },
+		[10] = { x = 57.5, y = 0, z = -29 },
+	}
+	local MAX_STEPS = 200000
+
+	-- Joga a fase inteira; devolve o estado final e a onda em que terminou.
+	local function play(mapId: string, stage: number)
+		local m = Match.new(WAYPOINTS, SLOTS, Stages.get(mapId, stage))
+		Match.addPlayer(m, 1)
+		H.expect(Match.place(m, 1, 1, "Tralelito")).toBe(true)
+		H.expect(Match.place(m, 1, 2, "Tralelito")).toBe(true)
+		local nextSlot = 3
+		local handled = -1
+		local steps = 0
+		while m.status ~= "vitoria" and m.status ~= "derrota" and steps < MAX_STEPS do
+			if m.status == "intermissao" and handled ~= m.wave then
+				handled = m.wave
+				if nextSlot <= 10 and Match.place(m, 1, nextSlot, "Tralelito") then
+					nextSlot += 1
+				end
+				for slot = 1, 10 do
+					Match.upgrade(m, 1, slot)
+				end
+			end
+			Match.step(m, 0.1)
+			steps += 1
+		end
+		return m
+	end
+
+	H.it("AC-4 1-1 com o jogador simples vence perdendo no máximo 20% da base", function()
+		local m = play("praia", 1)
+		H.expect(m.status).toBe("vitoria")
+		H.expect(m.baseHealth >= m.baseMax * 0.8).toBe(true)
+	end)
+
+	H.it("AC-4 1-2 com o jogador simples é vencida", function()
+		local m = play("praia", 2)
+		H.expect(m.status).toBe("vitoria")
+	end)
 end)
 
 return nil

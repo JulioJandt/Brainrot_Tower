@@ -6,8 +6,9 @@ local Sounds = {
 	Upgrade = "rbxasset://sounds/electronicpingshort.wav",
 	Sell = "rbxasset://sounds/snap.mp3",
 	Kill = "rbxasset://sounds/clickfast.wav",
-	Victory = "rbxasset://sounds/electronicpingshort.wav", -- trocar: som de festa
-	Defeat = "rbxasset://sounds/uuhhh.mp3", -- trocar: som triste e engraçado
+	Victory = "rbxasset://sounds/victory.wav",
+	Defeat = "rbxasset://sounds/uuhhh.mp3", -- "uhhh" engraçado; dá para trocar por outro
+	BossAlert = "rbxasset://sounds/bass.mp3",
 	Volume = 0.5,
 }
 

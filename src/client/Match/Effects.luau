@@ -110,6 +110,22 @@ local function watchModel(part: Instance, existing: boolean)
 			burst(part.Position, Color3.fromRGB(240, 240, 240), 12)
 		end)
 	else
+		local announced = false
+		local function announceBoss()
+			if announced or part:GetAttribute("Boss") ~= true then
+				return
+			end
+			announced = true
+			-- chefão entrou: som de alerta e brilho (o aviso na tela é do Hud)
+			playSound(Sounds.BossAlert)
+			burst(
+				part.Position,
+				Color3.fromRGB(255, 200, 60),
+				if part:GetAttribute("BossWorld") == true then 30 else 14
+			)
+		end
+		part:GetAttributeChangedSignal("Boss"):Connect(announceBoss)
+		task.defer(announceBoss)
 		part:GetAttributeChangedSignal("Killed"):Connect(function()
 			playSound(Sounds.Kill)
 			local reward = (part:GetAttribute("Reward") :: number?) or 0

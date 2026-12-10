@@ -5,6 +5,7 @@ export type Group = { enemy: string, count: number, interval: number, start: num
 local Waves = {
 	BaseHealth = 20,
 	StartCoins = 100,
+	MinWaves = 14,
 	IntermissionTime = 8,
 	List = {
 		{ { enemy = "Grunt", count = 5, interval = 1.5, start = 0 } },

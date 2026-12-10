@@ -59,6 +59,99 @@ local function showEnd(gui: ScreenGui, info: any)
 	line(Strings.ReturningToLobby, 28)
 end
 
+-- Barra de vida do chefão no topo da tela + aviso grande quando ele entra.
+-- Devolve uma função que desconecta a observação dos modelos.
+local function setupBossBar(gui: ScreenGui): () -> ()
+	local bar = Instance.new("Frame")
+	bar.AnchorPoint = Vector2.new(0.5, 0)
+	bar.Position = UDim2.new(0.5, 0, 0, 12)
+	bar.Size = UDim2.fromOffset(460, 50)
+	bar.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+	bar.Visible = false
+	bar.Parent = gui
+	local barCorner = Instance.new("UICorner")
+	barCorner.Parent = bar
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BackgroundColor3 = Color3.fromRGB(230, 60, 60)
+	fill.Parent = bar
+	local fillCorner = Instance.new("UICorner")
+	fillCorner.Parent = fill
+	local nameLabel = Instance.new("TextLabel")
+	nameLabel.Size = UDim2.fromScale(1, 1)
+	nameLabel.BackgroundTransparency = 1
+	nameLabel.TextScaled = true
+	nameLabel.Font = Enum.Font.GothamBlack
+	nameLabel.TextColor3 = Color3.new(1, 1, 1)
+	nameLabel.ZIndex = 2
+	nameLabel.Parent = bar
+	local warning = Instance.new("TextLabel")
+	warning.AnchorPoint = Vector2.new(0.5, 0.5)
+	warning.Position = UDim2.fromScale(0.5, 0.3)
+	warning.BackgroundTransparency = 1
+	warning.TextScaled = true
+	warning.Font = Enum.Font.GothamBlack
+	warning.TextColor3 = Color3.fromRGB(255, 220, 60)
+	warning.TextStrokeTransparency = 0
+	warning.Visible = false
+	warning.Parent = gui
+
+	local warningToken = 0
+	local conn: RBXScriptConnection? = nil
+
+	local function track(part: Instance)
+		if not part:IsA("BasePart") or part:GetAttribute("Boss") ~= true then
+			return
+		end
+		local world = part:GetAttribute("BossWorld") == true
+		bar.Visible = true
+		bar.Size = if world then UDim2.fromOffset(600, 60) else UDim2.fromOffset(460, 50)
+		fill.BackgroundColor3 = if world then Color3.fromRGB(170, 60, 230) else Color3.fromRGB(230, 60, 60)
+		nameLabel.Text = `{Strings.BossCrown} {part:GetAttribute("BossName") or ""}`
+		local function update()
+			local max = math.max(1, (part:GetAttribute("BossMax") :: number?) or 1)
+			local hp = (part:GetAttribute("BossHealth") :: number?) or max
+			fill.Size = UDim2.fromScale(math.clamp(hp / max, 0, 1), 1)
+			if hp <= 0 then
+				bar.Visible = false
+			end
+		end
+		update()
+		part:GetAttributeChangedSignal("BossHealth"):Connect(update)
+		part.Destroying:Connect(function()
+			bar.Visible = false
+		end)
+		warning.Text = if world then Strings.WorldBossWarning else Strings.BossWarning
+		warning.Size = if world then UDim2.fromOffset(760, 110) else UDim2.fromOffset(520, 80)
+		warning.Visible = true
+		warningToken += 1
+		local mine = warningToken
+		task.delay(2.5, function()
+			if mine == warningToken then
+				warning.Visible = false
+			end
+		end)
+	end
+
+	-- Há uma partida por servidor: a pasta MatchModels nasce uma única vez.
+	task.spawn(function()
+		local models = workspace:WaitForChild("MatchModels")
+		conn = models.ChildAdded:Connect(function(child)
+			-- atributos são gravados logo após a criação; espera um frame para ler
+			task.defer(track, child)
+		end)
+		for _, child in models:GetChildren() do
+			track(child)
+		end
+	end)
+	return function()
+		if conn then
+			conn:Disconnect()
+			conn = nil
+		end
+	end
+end
+
 function Hud.start()
 	local player = Players.LocalPlayer
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("MatchEnded") :: RemoteEvent
@@ -93,7 +186,9 @@ function Hud.start()
 	end
 	refresh()
 
+	local stopBossBar = setupBossBar(gui)
 	remote.OnClientEvent:Connect(function(info)
+		stopBossBar()
 		showEnd(gui, info)
 	end)
 	gui.Parent = player:WaitForChild("PlayerGui")

@@ -1,6 +1,6 @@
 # 011 — Colocar torres em qualquer lugar + lugares altos para torres aéreas
 
-Status: rascunho
+Status: em-andamento
 Constituição relevante: §1, §2, §6
 
 ## Objetivo

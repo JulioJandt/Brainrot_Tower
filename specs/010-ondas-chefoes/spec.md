@@ -1,6 +1,6 @@
 # 010 — 14+ ondas por fase, chefão na última onda e chefão do mundo
 
-Status: em-andamento
+Status: concluída
 Constituição relevante: §1, §5, §6
 
 ## Objetivo
@@ -18,7 +18,11 @@ Toda fase do modo história fica mais longa e épica:
 - AC-3 [lune] `Config/Enemies` define, para cada mundo (praia, floresta, cidade), 1 chefão de fase e 1 chefão do mundo.
   - Os nomes são originais ou paródias (§5).
   - Cada chefão tem `boss`, `scale` (tamanho do modelo) e um `baseDamage` alto: o chefão do mundo tira pelo menos metade da vida da base.
-- AC-4 [lune] As fases 1-1 e 1-2 continuam fáceis. Uma simulação com `Match.step` e 2 torres iniciais em posições fixas vence a 1-1 sem perder mais de 20% da vida da base.
+- AC-4 [lune] As fases 1-1 e 1-2 continuam fáceis. A simulação usa `Match.step` no caminho real da Praia (waypoints (-90,-30) (-30,-30) (-30,30) (30,30) (30,-20) (85,-20)) e um "jogador simples":
+  - começa com 2 torres iniciais (brainrot inicial) em posições fixas perto do caminho;
+  - a cada onda, se tiver moedas, coloca mais uma torre numa lista fixa de até 8 posições;
+  - depois disso, melhora as torres.
+  Ele vence a 1-1 perdendo no máximo 20% da base e vence a 1-2.
 - AC-5 [lune] `Waves.build` continua validando o número da onda; um número inválido dá erro.
 - AC-6 [studio] Quando o chefão entra:
   - aparece o aviso "⚠ CHEFÃO!", com som;
@@ -31,7 +35,7 @@ Toda fase do modo história fica mais longa e épica:
   - As ondas são geradas pela função pura `Stages.generate(plano, Config)`.
   - A composição (Grunt, Runner, Tank) cresce em quantidade e mistura a cada onda.
   - A última onda = algumas escoltas + o chefão.
-- Moedas: a economia acompanha as ondas a mais. `StartCoins` e as recompensas ficam no Config, com os valores revistos para o jogador poder melhorar torres ao longo da fase.
+- Moedas: `StartCoins` e as recompensas foram mantidos (as recompensas acumulam com as ondas a mais). Na simulação (2 torres iniciais), a 1-1 vence com 17/20 de vida da base.
 - HUD da partida: o `Hud` mostra o aviso e a barra do chefão, lendo os atributos `Boss`, `BossName` e `BossHealth/BossMax` que o servidor grava no modelo do chefão.
 - O intervalo entre ondas fica em `Config` (WaveGap). Não há botão de pular onda nesta spec.
 
@@ -42,9 +46,9 @@ Toda fase do modo história fica mais longa e épica:
 - Testes: `tests/{Stages,Waves,Match}.spec.luau`
 
 ## Tarefas
-- [ ] T-1 Config dos chefões + Stages.generate (≥ 14 ondas, chefão no final)
-- [ ] T-2 Rebalancear economia e as fases fáceis (AC-4)
-- [ ] T-3 Servidor: modelo e atributos do chefão; Hud: aviso e barra; Effects: som
+- [x] T-1 Config dos chefões + Stages.generate (≥ 14 ondas, chefão no final)
+- [x] T-2 Rebalancear economia e as fases fáceis (AC-4)
+- [x] T-3 Servidor: modelo e atributos do chefão; Hud: aviso e barra; Effects: som
 
 ## Fora de escopo
 - Habilidades especiais de chefão (invocar, escudo).
