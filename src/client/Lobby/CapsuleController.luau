@@ -1,7 +1,5 @@
 --!strict
--- Texto "2/4 · 12 s" acima de cada cápsula e painel mínimo (Jogar sozinho / Fase 1-1 / Sair).
--- O menu visual de fases completo vem na spec 004.
-local Players = game:GetService("Players")
+-- Texto "2/4 · 12 s" acima de cada cápsula e notificações. O menu de fases é o StoryMenu (spec 004).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CapsuleController = {}
@@ -32,23 +30,8 @@ local function attachLabel(part: BasePart)
 	gui.Parent = part
 end
 
-local function makeButton(parent: Frame, text: string, order: number, onClick: () -> ())
-	local b = Instance.new("TextButton")
-	b.Text = text
-	b.LayoutOrder = order
-	b.Size = UDim2.new(1, 0, 0, 36)
-	b.Font = Enum.Font.GothamBold
-	b.TextScaled = true
-	b.Parent = parent
-	b.Activated:Connect(onClick)
-end
-
 function CapsuleController.start()
-	local player = Players.LocalPlayer
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
-	local solo = remotes:WaitForChild("RequestPlaySolo") :: RemoteEvent
-	local stage = remotes:WaitForChild("RequestCapsuleStage") :: RemoteEvent
-	local leave = remotes:WaitForChild("LeaveCapsule") :: RemoteEvent
 	local notifyRemote = remotes:WaitForChild("Notify") :: RemoteEvent
 	notifyRemote.OnClientEvent:Connect(function(message)
 		if type(message) == "string" then
@@ -69,37 +52,6 @@ function CapsuleController.start()
 			attachLabel(part)
 		end
 	end)
-
-	local screen = Instance.new("ScreenGui")
-	screen.Name = "CapsulePanel"
-	screen.ResetOnSpawn = false
-	screen.Enabled = false
-	local frame = Instance.new("Frame")
-	frame.AnchorPoint = Vector2.new(0.5, 1)
-	frame.Position = UDim2.fromScale(0.5, 0.95)
-	frame.Size = UDim2.fromOffset(220, 130)
-	frame.BackgroundTransparency = 0.3
-	frame.Parent = screen
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 4)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = frame
-	makeButton(frame, "Jogar sozinho", 1, function()
-		solo:FireServer("praia", 1)
-	end)
-	makeButton(frame, "Iniciar fase 1-1", 2, function()
-		stage:FireServer("praia", 1)
-	end)
-	makeButton(frame, "Sair da cápsula", 3, function()
-		leave:FireServer()
-	end)
-	screen.Parent = player:WaitForChild("PlayerGui")
-
-	local function refresh()
-		screen.Enabled = player:GetAttribute("CapsuleId") ~= nil
-	end
-	player:GetAttributeChangedSignal("CapsuleId"):Connect(refresh)
-	refresh()
 end
 
 return CapsuleController

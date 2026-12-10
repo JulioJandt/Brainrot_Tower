@@ -7,6 +7,11 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Match = require(Shared:WaitForChild("Match")) :: any
 local LobbyConfig = require(Shared:WaitForChild("Config"):WaitForChild("Lobby")) :: any
+local Profile = require(Shared:WaitForChild("Profile")) :: any
+local Progress = require(Shared:WaitForChild("Progress")) :: any
+local Stars = require(Shared:WaitForChild("Stars")) :: any
+local Stages = require(Shared:WaitForChild("Stages")) :: any
+local DataService = require(script.Parent.Parent:WaitForChild("Common"):WaitForChild("DataService")) :: any
 
 local COLORS: { [string]: Color3 } = {
 	Grunt = Color3.fromRGB(90, 200, 90),
@@ -62,6 +67,56 @@ local function loadMap(): ({ any }, { [number]: any }, { [number]: Vector3 })
 	return waypoints, slots, slotPositions
 end
 
+local function publishTeam(player: Player, profile: any)
+	local ids = {}
+	for _, id in profile.team do
+		table.insert(ids, tostring(id))
+	end
+	player:SetAttribute("Team", table.concat(ids, ","))
+end
+
+local function publishHud(mapState: any)
+	workspace:SetAttribute("BaseHealth", mapState.baseHealth)
+	workspace:SetAttribute("BaseMax", mapState.baseMax)
+	workspace:SetAttribute("Wave", mapState.wave)
+	workspace:SetAttribute("WaveTotal", #mapState.stage.waves)
+	for _, player in Players:GetPlayers() do
+		player:SetAttribute("Coins", mapState.coins[player.UserId] or 0)
+	end
+end
+
+-- Calcula (só no servidor) e grava a recompensa de cada jogador; avisa o cliente depois.
+-- Só quem está na partida no fim recebe recompensa (quem saiu antes não). Se o save falhar, a
+-- recompensa fica no perfil em memória e é salva no autosave/saída (há warn).
+local function finish(result: string, mapId: string, stage: number)
+	local remote = ReplicatedStorage:FindFirstChild("Remotes")
+		and ReplicatedStorage.Remotes:FindFirstChild("MatchEnded")
+	if remote == nil or not remote:IsA("RemoteEvent") then
+		return
+	end
+	local stars = Stars.from(state.baseHealth, state.baseMax)
+	for _, player in Players:GetPlayers() do
+		task.spawn(function()
+			local diamonds = 0
+			if result == "vitoria" then
+				DataService.update(player, function(profile: any)
+					diamonds = Progress.complete(profile, mapId, stage, stars)
+					Profile.addDiamonds(profile, diamonds)
+				end)
+				if not DataService.save(player) then
+					warn(
+						`[brainrot-td] recompensa de {player.Name} não foi salva agora; sai no próximo autosave`
+					)
+				end
+			end
+			remote:FireClient(
+				player,
+				{ result = result, stars = if result == "vitoria" then stars else 0, diamonds = diamonds }
+			)
+		end)
+	end
+end
+
 function MatchService.getState(): any
 	return state
 end
@@ -109,7 +164,8 @@ local function handleEvent(ev: any)
 end
 
 -- onEnd é chamado (uma vez) ReturnToLobbyDelay s depois da vitória/derrota.
-function MatchService.start(onEnd: (() -> ())?)
+-- mapId/stageNumber já validados pelo Main.server; o mapa já foi copiado para Workspace.Map.
+function MatchService.start(mapId: string, stageNumber: number, onEnd: (() -> ())?)
 	container = Instance.new("Folder")
 	container.Name = "MatchModels"
 	container.Parent = workspace
@@ -128,12 +184,25 @@ function MatchService.start(onEnd: (() -> ())?)
 		warn("[brainrot-td] Map.Waypoints precisa de pelo menos 2 partes; partida não iniciada")
 		return
 	end
-	state = Match.new(waypoints, slots)
+	local stageDef = Stages.get(mapId, stageNumber)
+	if stageDef == nil then
+		warn(`[brainrot-td] fase inexistente: {mapId} {stageNumber}`)
+		return
+	end
+	state = Match.new(waypoints, slots, stageDef)
 	for _, player in Players:GetPlayers() do
 		Match.addPlayer(state, player.UserId)
 	end
+	local changedConn = DataService.Changed:Connect(publishTeam)
+	for _, player in Players:GetPlayers() do
+		local profile = DataService.get(player)
+		if profile then
+			publishTeam(player, profile)
+		end
+	end
 	local ended = false
-	RunService.Heartbeat:Connect(function(dt)
+	local heartbeat: RBXScriptConnection
+	heartbeat = RunService.Heartbeat:Connect(function(dt)
 		if ended then
 			return
 		end
@@ -141,6 +210,10 @@ function MatchService.start(onEnd: (() -> ())?)
 			handleEvent(ev)
 			if ev.kind == "vitoria" or ev.kind == "derrota" then
 				ended = true
+				changedConn:Disconnect()
+				heartbeat:Disconnect()
+				publishHud(state)
+				finish(ev.kind, mapId, stageNumber)
 				if onEnd then
 					task.delay(LobbyConfig.ReturnToLobbyDelay, onEnd)
 				end
@@ -150,6 +223,7 @@ function MatchService.start(onEnd: (() -> ())?)
 				end
 			end
 		end
+		publishHud(state)
 		for _, e in state.enemies do
 			local m = models[e.uid]
 			if m then

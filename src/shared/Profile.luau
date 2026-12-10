@@ -9,6 +9,7 @@ export type Profile = {
 	brainrots: { Brainrot },
 	team: { string },
 	stages: { [string]: boolean },
+	stars: { [string]: number },
 	missions: { [string]: any },
 	pity: number,
 }
@@ -24,6 +25,7 @@ function Profile.new(): Profile
 		brainrots = { { id = id, level = 1 } },
 		team = { id },
 		stages = { [DataConfig.StarterStage] = true },
+		stars = {},
 		missions = {},
 		pity = 0,
 	}
@@ -51,6 +53,7 @@ function Profile.migrate(data: any): Profile
 		brainrots = isTable,
 		team = isTable,
 		stages = isTable,
+		stars = isTable,
 		missions = isTable,
 	}
 	for key, value in default :: any do

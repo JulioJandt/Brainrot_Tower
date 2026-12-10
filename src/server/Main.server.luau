@@ -67,9 +67,13 @@ else
 			lobby:Destroy()
 		end
 		config = { mapId = mapId, stage = stage }
-		require(script.Parent:WaitForChild("Match"):WaitForChild("MatchService")).start(function()
-			TeleportHelper.toLobby(Players:GetPlayers())
-		end)
+		require(script.Parent:WaitForChild("Match"):WaitForChild("MatchService")).start(
+			mapId,
+			stage,
+			function()
+				TeleportHelper.toLobby(Players:GetPlayers())
+			end
+		)
 		require(script.Parent:WaitForChild("Match"):WaitForChild("PlacementService")).start()
 	end
 

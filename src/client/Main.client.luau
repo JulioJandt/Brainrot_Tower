@@ -1,14 +1,21 @@
 --!strict
 -- Ponto de entrada do cliente: inicia os Controllers conforme o modo (atributo Workspace.Mode).
+local StoryMenu = require(script.Parent:WaitForChild("Lobby"):WaitForChild("StoryMenu")) :: any
+StoryMenu.listen() -- cedo, para não perder o primeiro ProfileSync
+
 if workspace:GetAttribute("Mode") == nil then
 	workspace:GetAttributeChangedSignal("Mode"):Wait()
 end
 local mode = workspace:GetAttribute("Mode")
 
 if mode == "match" then
-	require(script.Parent:WaitForChild("Match"):WaitForChild("PlacementController")).start()
+	local match = script.Parent:WaitForChild("Match")
+	require(match:WaitForChild("PlacementController")).start()
+	require(match:WaitForChild("Hud")).start()
+	require(match:WaitForChild("TowerBar")).start()
 else
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("CapsuleController")).start()
+	StoryMenu.start()
 end
 
 print(`[brainrot-td] cliente iniciado (modo {mode})`)

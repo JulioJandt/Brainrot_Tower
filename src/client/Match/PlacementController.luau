@@ -5,7 +5,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local PlacementController = {}
 
-local selectedTower = "Tralala" -- provisório; seleção por UI vem na spec 002
+local selectedTower = "" -- escolhido na TowerBar
 
 function PlacementController.select(towerId: string)
 	selectedTower = towerId
@@ -31,7 +31,7 @@ function PlacementController.start()
 		local result = workspace:Raycast(ray.Origin, ray.Direction * 500, params)
 		local hit = result and result.Instance
 		local slotId = hit and hit:GetAttribute("SlotId")
-		if type(slotId) == "number" then
+		if type(slotId) == "number" and selectedTower ~= "" then
 			remote:FireServer(slotId, selectedTower)
 		end
 	end)

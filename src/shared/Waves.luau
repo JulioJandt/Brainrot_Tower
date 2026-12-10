@@ -6,13 +6,13 @@ export type Spawn = { enemy: string, time: number }
 
 local Waves = {}
 
-function Waves.count(): number
-	return #WavesConfig.List
+function Waves.count(list: { { WavesConfig.Group } }?): number
+	return #(list or WavesConfig.List)
 end
 
 -- Devolve spawns ordenados por tempo (segundos desde o início da onda). n inválido → erro.
-function Waves.build(n: number): { Spawn }
-	local groups = WavesConfig.List[n]
+function Waves.build(n: number, list: { { WavesConfig.Group } }?): { Spawn }
+	local groups = (list or WavesConfig.List)[n]
 	if type(n) ~= "number" or n % 1 ~= 0 or groups == nil then
 		error(`onda inválida: {tostring(n)}`)
 	end

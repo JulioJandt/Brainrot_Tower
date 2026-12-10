@@ -4,6 +4,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MatchService = require(script.Parent:WaitForChild("MatchService")) :: any
 
+local DataService = require(script.Parent.Parent:WaitForChild("Common"):WaitForChild("DataService")) :: any
+
 local MAX_PER_SECOND = 5
 
 local PlacementService = {}
@@ -27,6 +29,12 @@ function PlacementService.start()
 		table.insert(list, now)
 		if type(slotId) ~= "number" or type(towerId) ~= "string" then
 			warn(`[brainrot-td] RequestPlaceTower com tipos inválidos de {player.Name}`)
+			return
+		end
+		-- o brainrot precisa estar no "Meu Time" do jogador (perfil no servidor)
+		local profile = DataService.get(player)
+		if profile == nil or type(profile.team) ~= "table" or table.find(profile.team, towerId) == nil then
+			warn(`[brainrot-td] {player.Name} tentou colocar {towerId} fora do time`)
 			return
 		end
 		MatchService.place(player, slotId, towerId)

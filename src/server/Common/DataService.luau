@@ -199,6 +199,38 @@ local function saveProfile(player: Player, release: boolean)
 	end
 end
 
+-- Save imediato (com retry), mantendo a trava. Devolve true se gravou.
+function DataService.save(player: Player): boolean
+	local profile = profiles[player]
+	if profile == nil then
+		return false
+	end
+	if useMemory then
+		return true
+	end
+	if not locks[player] then
+		return false
+	end
+	local jobId = if RunService:IsStudio() then "studio" else game.JobId
+	local userIds = { player.UserId }
+	local snapshot = deepCopy(profile)
+	local ok, err = updateWithRetry(keyOf(player), function(old: any)
+		local record: any = old or { lock = { lockedAt = 0 } }
+		record.lock = record.lock or { lockedAt = 0 }
+		if record.lock.jobId ~= jobId then
+			return nil
+		end
+		record.profile = deepCopy(snapshot)
+		record.lock.lockedAt = os.time()
+		return record, userIds
+	end, DataConfig.SaveRetries)
+	if not ok and not useMemory then
+		warn(`[brainrot-td] save imediato de {player.Name} falhou: {err}`)
+		return false
+	end
+	return true
+end
+
 function DataService.get(player: Player): any?
 	return profiles[player]
 end
@@ -254,6 +286,20 @@ local function onAdded(player: Player)
 end
 
 function DataService.start()
+	local requestEvent =
+		ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("RequestProfileSync") :: RemoteEvent
+	local lastRequest: { [Player]: number } = {}
+	requestEvent.OnServerEvent:Connect(function(player: Player)
+		local now = os.clock()
+		if lastRequest[player] and now - lastRequest[player] < 1 then
+			return
+		end
+		lastRequest[player] = now
+		pushToClient(player)
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		lastRequest[player] = nil
+	end)
 	Players.PlayerAdded:Connect(onAdded)
 	for _, player in Players:GetPlayers() do
 		task.spawn(onAdded, player)

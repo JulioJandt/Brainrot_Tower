@@ -9,6 +9,7 @@ local Towers = require("./Config/Towers")
 local Waves = require("./Waves")
 local WavesConfig = require("./Config/Waves")
 
+export type StageDef = { waves: { { WavesConfig.Group } }, healthMult: number, speedMult: number }
 export type EnemyState = {
 	uid: number,
 	id: string,
@@ -32,6 +33,8 @@ export type State = {
 	timer: number,
 	elapsed: number,
 	baseHealth: number,
+	baseMax: number,
+	stage: StageDef,
 	waypoints: { Path.Vec },
 	pathLength: number,
 	slots: { [number]: Path.Vec },
@@ -45,13 +48,16 @@ export type State = {
 
 local Match = {}
 
-function Match.new(waypoints: { Path.Vec }, slots: { [number]: Path.Vec }): State
+-- stage opcional: sem ela usa o Config/Waves fixo (multiplicadores 1).
+function Match.new(waypoints: { Path.Vec }, slots: { [number]: Path.Vec }, stage: StageDef?): State
 	return {
 		status = "intermissao",
 		wave = 0,
 		timer = WavesConfig.IntermissionTime,
 		elapsed = 0,
 		baseHealth = WavesConfig.BaseHealth,
+		baseMax = WavesConfig.BaseHealth,
+		stage = stage or { waves = WavesConfig.List, healthMult = 1, speedMult = 1 },
 		waypoints = waypoints,
 		pathLength = Path.length(waypoints),
 		slots = slots,
@@ -108,7 +114,7 @@ end
 local function startWave(m: State)
 	m.wave += 1
 	m.status = "onda"
-	m.queue = Waves.build(m.wave)
+	m.queue = Waves.build(m.wave, m.stage.waves)
 	m.queueIndex = 1
 	m.elapsed = 0
 end
@@ -138,9 +144,9 @@ function Match.step(m: State, dt: number): { Event }
 		local e: EnemyState = {
 			uid = m.nextUid,
 			id = s.enemy,
-			health = def.health,
+			health = def.health * m.stage.healthMult,
 			distance = 0,
-			speed = def.speed,
+			speed = def.speed * m.stage.speedMult,
 			pos = Path.positionAt(m.waypoints, 0),
 		}
 		m.nextUid += 1
@@ -195,7 +201,7 @@ function Match.step(m: State, dt: number): { Event }
 		m.status = "derrota"
 		table.insert(events, { kind = "derrota" })
 	elseif m.queueIndex > #m.queue and #m.enemies == 0 then
-		if m.wave >= Waves.count() then
+		if m.wave >= Waves.count(m.stage.waves) then
 			m.status = "vitoria"
 			table.insert(events, { kind = "vitoria" })
 		else

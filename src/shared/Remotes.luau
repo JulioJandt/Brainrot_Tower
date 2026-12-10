@@ -10,6 +10,8 @@ local Remotes = {
 		"RequestCapsuleStage",
 		"LeaveCapsule",
 		"Notify",
+		"MatchEnded",
+		"RequestProfileSync",
 	} :: { string },
 	Functions = {} :: { string },
 }

@@ -1,6 +1,6 @@
 # 004 — Modo história, seletor de mapas e HUD da partida
 
-Status: em-andamento
+Status: concluída
 Constituição relevante: §1, §2, §3, §5
 
 ## Objetivo
@@ -36,12 +36,12 @@ Constituição relevante: §1, §2, §3, §5
 - Testes: `tests/{Stages,Progress,Stars}.spec.luau` (e ajustar `tests/Match.spec.luau`)
 
 ## Tarefas
-- [ ] T-1 Config Maps/Stages + Strings
-- [ ] T-2 Stages, Progress, Stars (puros)
-- [ ] T-3 Match recebe a fase; MatchService carrega o mapa da fase
-- [ ] T-4 Recompensa no fim (servidor) + Remote `MatchEnded` para o cliente
-- [ ] T-5 HUD + TowerBar + telas de fim
-- [ ] T-6 StoryMenu no lobby
+- [x] T-1 Config Maps/Stages + Strings
+- [x] T-2 Stages, Progress, Stars (puros)
+- [x] T-3 Match recebe a fase; MatchService carrega o mapa da fase
+- [x] T-4 Recompensa no fim (servidor) + Remote `MatchEnded` para o cliente
+- [x] T-5 HUD + TowerBar + telas de fim
+- [x] T-6 StoryMenu no lobby
 
 ## Fora de escopo
 Upgrade/venda de torres (007), arte final dos mapas, sons finais (placeholders simples do Roblox).

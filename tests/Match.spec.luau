@@ -61,6 +61,23 @@ H.describe("Match", function()
 		H.expect(m.status).toBe("onda")
 		H.expect(#m.enemies > 0).toBe(true)
 	end)
+
+	H.it("T-3 Match usa a fase recebida (multiplicadores da fase)", function()
+		local stage = { waves = {}, healthMult = 2, speedMult = 1.5 }
+		local m = Match.new(
+			{ { x = 0, y = 0, z = 0 }, { x = 10, y = 0, z = 0 } },
+			{ [1] = { x = 1, y = 0, z = 1 } },
+			stage
+		)
+		H.expect(m.stage.healthMult).toBe(2)
+		H.expect(m.stage.speedMult).toBe(1.5)
+	end)
+
+	H.it("T-3 sem fase recebida usa multiplicadores 1 (Config fixo)", function()
+		local m = newMatch()
+		H.expect(m.stage.healthMult).toBe(1)
+		H.expect(m.stage.speedMult).toBe(1)
+	end)
 end)
 
 return nil
