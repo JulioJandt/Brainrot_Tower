@@ -1,6 +1,6 @@
 # 009 — Melhorar e vender torres na partida + sons e efeitos
 
-Status: em-andamento
+Status: concluída
 Constituição relevante: §1, §2, §6
 
 ## Objetivo
@@ -66,11 +66,11 @@ Durante a partida, a criança clica numa torre que já colocou para **melhorar**
 - Testes: `tests/Upgrades.spec.luau`, mais casos em `tests/Match.spec.luau`
 
 ## Tarefas
-- [ ] T-1 Config/Upgrades + Upgrades (puro)
-- [ ] T-2 Match.upgrade / Match.sell + TowerState.level/spent
-- [ ] T-3 Remotes + PlacementService (validação e rate limit) + visual da torre no MatchService
-- [ ] T-4 TowerPanel (painel, confirmação de venda, círculo de alcance)
-- [ ] T-5 Config/Sounds + Effects (sons, +💰, confete, puf)
+- [x] T-1 Config/Upgrades + Upgrades (puro)
+- [x] T-2 Match.upgrade / Match.sell + TowerState.level/spent
+- [x] T-3 Remotes + PlacementService (validação e rate limit) + visual da torre no MatchService
+- [x] T-4 TowerPanel (painel, confirmação de venda, círculo de alcance)
+- [x] T-5 Config/Sounds + Effects (sons, +💰, confete, puf)
 
 ## Fora de escopo
 - Modelos 3D finais dos brainrots.

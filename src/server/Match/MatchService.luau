@@ -3,9 +3,11 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Debris = game:GetService("Debris")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Match = require(Shared:WaitForChild("Match")) :: any
+local Economy = require(Shared:WaitForChild("Economy")) :: any
 local LobbyConfig = require(Shared:WaitForChild("Config"):WaitForChild("Lobby")) :: any
 local Profile = require(Shared:WaitForChild("Profile")) :: any
 local Progress = require(Shared:WaitForChild("Progress")) :: any
@@ -34,6 +36,7 @@ local MatchService = {}
 
 local state: any = nil
 local models: { [number]: BasePart } = {}
+local towerModels: { [number]: BasePart } = {}
 local container: Folder
 local kills: { [number]: number } = {} -- por UserId
 local placed: { [number]: number } = {}
@@ -146,6 +149,50 @@ function MatchService.getState(): any
 	return state
 end
 
+local TOWER_BASE = Vector3.new(3, 5, 3)
+
+local function writeTowerAttributes(part: BasePart, t: any)
+	part:SetAttribute("SlotId", t.slotId)
+	part:SetAttribute("OwnerId", t.owner)
+	part:SetAttribute("TowerId", t.towerId)
+	part:SetAttribute("Level", t.level)
+	part:SetAttribute("Range", t.range)
+	part:SetAttribute("Spent", t.spent)
+	part:SetAttribute("BrLevel", t.brLevel)
+end
+
+-- Visual da melhoria: cresce um pouco, brilha e ganha uma estrela em cima.
+local function applyUpgradeVisual(part: BasePart, level: number)
+	local scale = 1 + 0.12 * (level - 1)
+	part.Size = TOWER_BASE * scale
+	local slotPos = state.slots[part:GetAttribute("SlotId")]
+	part.Position = Vector3.new(slotPos.x, slotPos.y + part.Size.Y / 2, slotPos.z)
+	part.Material = if level > 1 then Enum.Material.Neon else Enum.Material.Plastic
+	local star = part:FindFirstChild("Star")
+	if star == nil then
+		local gui = Instance.new("BillboardGui")
+		gui.Name = "Star"
+		gui.Size = UDim2.fromOffset(60, 40)
+		gui.StudsOffset = Vector3.new(0, part.Size.Y / 2 + 1.5, 0)
+		gui.AlwaysOnTop = true
+		local label = Instance.new("TextLabel")
+		label.Name = "Label"
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.TextScaled = true
+		label.Font = Enum.Font.GothamBold
+		label.TextColor3 = Color3.fromRGB(255, 220, 60)
+		label.Parent = gui
+		gui.Parent = part
+		star = gui
+	end
+	local gui = star :: BillboardGui
+	gui.StudsOffset = Vector3.new(0, part.Size.Y / 2 + 1.5, 0)
+	local label = gui:FindFirstChild("Label") :: TextLabel
+	label.Text = string.rep("⭐", level - 1)
+	gui.Enabled = level > 1
+end
+
 -- Chamado pelo PlacementService (já validado o formato). Devolve (ok, motivo).
 function MatchService.place(
 	player: Player,
@@ -163,9 +210,51 @@ function MatchService.place(
 	if ok then
 		placed[player.UserId] = (placed[player.UserId] or 0) + 1
 		local pos = state.slots[slotId]
-		makePart(towerId, towerColor(towerId), Vector3.new(3, 5, 3), Vector3.new(pos.x, pos.y + 2.5, pos.z))
+		local part =
+			makePart(towerId, towerColor(towerId), TOWER_BASE, Vector3.new(pos.x, pos.y + 2.5, pos.z))
+		part.Name = towerId
+		towerModels[slotId] = part
+		writeTowerAttributes(part, state.towers[slotId])
 	end
 	return ok, reason
+end
+
+-- Pedido de melhoria (já validado o formato). A regra (dono, moedas, nível) é do Match.
+function MatchService.upgrade(player: Player, slotId: number): boolean
+	if state == nil then
+		return false
+	end
+	local ok, reason = Match.upgrade(state, player.UserId, slotId)
+	if not ok then
+		warn(`[brainrot-td] melhoria recusada ({player.Name}, slot {slotId}): {reason}`)
+		return false
+	end
+	local part = towerModels[slotId]
+	local t = state.towers[slotId]
+	if part and t then
+		writeTowerAttributes(part, t)
+		applyUpgradeVisual(part, t.level)
+	end
+	return true
+end
+
+function MatchService.sell(player: Player, slotId: number): boolean
+	if state == nil then
+		return false
+	end
+	local ok, reason = Match.sell(state, player.UserId, slotId)
+	if not ok then
+		warn(`[brainrot-td] venda recusada ({player.Name}, slot {slotId}): {reason}`)
+		return false
+	end
+	local part = towerModels[slotId]
+	towerModels[slotId] = nil
+	if part then
+		part:SetAttribute("Sold", true) -- o cliente mostra o "puf"
+		part.Transparency = 1
+		Debris:AddItem(part, 0.5)
+	end
+	return true
 end
 
 local function handleEvent(ev: any)
@@ -184,8 +273,16 @@ local function handleEvent(ev: any)
 		end
 		local m = models[ev.enemy.uid]
 		if m then
-			m:Destroy()
 			models[ev.enemy.uid] = nil
+			if ev.kind == "kill" then
+				-- o cliente mostra "+💰" e toca o som; o modelo some logo depois
+				m:SetAttribute("Reward", Economy.reward(ev.enemy.id))
+				m:SetAttribute("Killed", true)
+				m.Transparency = 1
+				Debris:AddItem(m, 0.6)
+			else
+				m:Destroy()
+			end
 		end
 	elseif ev.kind == "vitoria" or ev.kind == "derrota" then
 		print("[brainrot-td] partida:", ev.kind)
@@ -246,6 +343,7 @@ function MatchService.start(mapId: string, stageNumber: number, onEnd: (() -> ()
 				if onEnd then
 					task.delay(LobbyConfig.ReturnToLobbyDelay, onEnd)
 				end
+				table.clear(towerModels)
 				for uid, m in models do
 					m:Destroy()
 					models[uid] = nil

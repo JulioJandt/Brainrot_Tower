@@ -12,7 +12,7 @@ Cada item vira uma spec. Público principal: crianças de 7 a 12 anos. A ordem g
 | 006 | Missões (Trilha do Iniciante + diárias) + Capitão Bigorna | onboarding e retenção diária |
 | 007 | Loja: diamantes por Robux (PolicyService) + gamepasses "pular animação" e "giro automático" | primeira receita |
 | 008 | HUD do lobby: diamantes, Meu Time sempre visível, objetivo atual | clareza para crianças |
-| 009 | Upgrade/venda de torres na partida, sons e efeitos | profundidade |
+| 009 | Upgrade/venda de torres na partida, sons e efeitos ✅ | profundidade |
 | 010 | Lançamento: ícone, thumbnails, analytics de funil, badges | descoberta |
 | 011 | Gamepasses extras (2x velocidade, VIP) | mais receita |
 | 012 | Dev products extras (reviver base) | receita recorrente |

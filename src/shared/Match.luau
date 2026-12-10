@@ -6,6 +6,7 @@ local Economy = require("./Economy")
 local Enemies = require("./Config/Enemies")
 local Path = require("./Path")
 local Targeting = require("./Targeting")
+local Upgrades = require("./Upgrades")
 
 local Waves = require("./Waves")
 local WavesConfig = require("./Config/Waves")
@@ -22,13 +23,15 @@ export type EnemyState = {
 export type TowerState = {
 	slotId: number,
 	towerId: string,
-	level: number,
+	level: number, -- nível da partida (1..MaxLevel)
+	brLevel: number, -- nível da coleção (005)
+	spent: number, -- moedas gastas (colocação + melhorias)
 	owner: number,
 	cooldown: number,
 	pos: Path.Vec,
 	range: number,
 }
-export type Event = { kind: string, enemy: EnemyState?, tower: TowerState?, owner: number? }
+export type Event = { kind: string, enemy: EnemyState?, tower: TowerState?, owner: number?, amount: number? }
 export type State = {
 	status: string, -- "intermissao" | "onda" | "vitoria" | "derrota"
 	wave: number,
@@ -112,13 +115,60 @@ function Match.place(
 	m.towers[slotId] = {
 		slotId = slotId,
 		towerId = towerId,
-		level = level or 1,
+		level = 1,
+		brLevel = level or 1,
+		spent = def.cost,
 		owner = playerId,
 		cooldown = 0,
 		pos = m.slots[slotId],
 		range = def.range,
 	}
 	return true, nil
+end
+
+-- Melhora a torre do jogador. Devolve (ok, motivo, evento "upgraded").
+function Match.upgrade(m: State, playerId: number, slotId: any): (boolean, string?, Event?)
+	if m.status == "vitoria" or m.status == "derrota" then
+		return false, "partida-encerrada", nil
+	end
+	local t = if type(slotId) == "number" then m.towers[slotId] else nil
+	if t == nil then
+		return false, "slot-vazio", nil
+	end
+	if t.owner ~= playerId then
+		return false, "nao-e-dono", nil
+	end
+	local def = Brainrots.get(t.towerId) :: any
+	local price = Upgrades.cost(def, t.level)
+	if price == nil then
+		return false, "nivel-maximo", nil
+	end
+	if not Economy.canAfford(m.coins[playerId] or 0, price) then
+		return false, "sem-moedas", nil
+	end
+	m.coins[playerId] = (Economy.spend(m.coins[playerId], price))
+	t.level += 1
+	t.spent += price
+	t.range = Upgrades.stats(def, t.brLevel, t.level).range
+	return true, nil, { kind = "upgraded", tower = t, owner = playerId }
+end
+
+-- Vende a torre: devolve SellRefund do gasto e libera o slot. Devolve (ok, motivo, evento "sold").
+function Match.sell(m: State, playerId: number, slotId: any): (boolean, string?, Event?)
+	if m.status == "vitoria" or m.status == "derrota" then
+		return false, "partida-encerrada", nil
+	end
+	local t = if type(slotId) == "number" then m.towers[slotId] else nil
+	if t == nil then
+		return false, "slot-vazio", nil
+	end
+	if t.owner ~= playerId then
+		return false, "nao-e-dono", nil
+	end
+	local refund = Upgrades.refund(t.spent)
+	m.coins[playerId] = (m.coins[playerId] or 0) + refund
+	m.towers[slotId] = nil
+	return true, nil, { kind = "sold", tower = t, owner = playerId, amount = refund }
 end
 
 local function startWave(m: State)
@@ -185,7 +235,7 @@ function Match.step(m: State, dt: number): { Event }
 		if t.cooldown <= 0 then
 			local target = Targeting.pick(t, m.enemies)
 			if target then
-				local def = Brainrots.stats(t.towerId, t.level) :: Brainrots.Stats
+				local def = Upgrades.stats(Brainrots.get(t.towerId) :: any, t.brLevel, t.level)
 				t.cooldown = def.cooldown
 				local newHealth, died = Combat.applyDamage(target.health, def.damage)
 				target.health = newHealth
