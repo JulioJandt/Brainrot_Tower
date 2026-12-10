@@ -1,6 +1,6 @@
 # 001 — Núcleo do tower defense
 
-Status: rascunho
+Status: em-andamento
 Constituição relevante: §1, §2, §6
 
 ## Objetivo
