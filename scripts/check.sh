@@ -13,6 +13,12 @@ if ! out=$(selene src 2>&1); then
 	echo "$out" | grep -E '^(error|warning)' -A3 | head -40
 	fail=1
 fi
+# Chamada encadeada acidental: "f()\n(x)" vira f()(x) em Luau (já derrubou 3 serviços).
+if out=$(grep -rnE '\)\((ReplicatedStorage|remotes|game|workspace|Players|script)' src); then
+	echo "[encadeamento] linha começando com '(' grudou na chamada anterior; use 'local x = ...':"
+	echo "$out" | head -5
+	fail=1
+fi
 out=$(lune run tests/run "$@" 2>&1)
 rc=$?
 echo "$out" | tail -40

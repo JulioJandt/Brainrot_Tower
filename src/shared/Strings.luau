@@ -1,7 +1,7 @@
 --!strict
 -- Todos os textos do jogo (PT-BR). Ícone antes do texto.
 local Strings = {
-	Coins = "🪙",
+	Coins = "💰",
 	BaseHealth = "❤️",
 	Wave = "🌊 Onda",
 	MenuTitle = "🗺️ Escolha a aventura!",

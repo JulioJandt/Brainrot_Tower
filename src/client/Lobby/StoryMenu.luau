@@ -18,16 +18,16 @@ local onProfile: (() -> ())? = nil
 -- Chamar cedo (antes de start) para não perder o primeiro ProfileSync.
 function StoryMenu.listen()
 	local event = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ProfileSync") :: RemoteEvent
-	event.OnClientEvent
-		:Connect(function(data)
-			if type(data) == "table" then
-				profile = data
-				if onProfile then
-					onProfile()
-				end
+	event.OnClientEvent:Connect(function(data)
+		if type(data) == "table" then
+			profile = data
+			if onProfile then
+				onProfile()
 			end
-		end)(ReplicatedStorage.Remotes:WaitForChild("RequestProfileSync") :: RemoteEvent)
-		:FireServer()
+		end
+	end)
+	local requestSync = ReplicatedStorage.Remotes:WaitForChild("RequestProfileSync") :: RemoteEvent
+	requestSync:FireServer()
 end
 
 local function corner(parent: Instance)
