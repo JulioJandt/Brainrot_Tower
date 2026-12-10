@@ -23,8 +23,13 @@ O código procura estes nomes. Se mudar no Studio, atualize aqui.
   - paredes, `Roof`, `Sign`
 
 ## Partida
-- 001 (atual): `Workspace.Map`
+- Fonte do mapa: `Workspace.Map` (001; fallback se `ServerStorage.Maps.<mapId>` não existir)
   - `Waypoints/1..n`
   - `Slots/SlotN`: atributo `SlotId`
   - `Base` e `EnemySpawn`
-- 003 em diante: os mapas vão para `ServerStorage.Maps.<mapId>`, com a mesma estrutura. O modo partida copia o mapa da fase para `Workspace.Map`.
+- 003 em diante: `ServerStorage.Maps.<mapId>`, com a mesma estrutura, mais `Ground` e `Deco*`. O modo partida copia o mapa da fase para `Workspace.Map`.
+  - Mapas já montados: `praia` (10 slots), `floresta` (14 slots) e `cidade` (18 slots).
+  - `Workspace.Map` foi removido do place.
+
+Modo: o servidor grava `Workspace.Mode` ("lobby"/"match"). No Studio, `Workspace.ForceMode = "match"` testa a fase 1-1 do mapa `praia`.
+O servidor grava o atributo `Status` (ex.: "2/4 · 12 s") em cada `CapsuleN`; o cliente desenha o texto.

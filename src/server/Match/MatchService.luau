@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Match = require(Shared:WaitForChild("Match")) :: any
+local LobbyConfig = require(Shared:WaitForChild("Config"):WaitForChild("Lobby")) :: any
 
 local COLORS: { [string]: Color3 } = {
 	Grunt = Color3.fromRGB(90, 200, 90),
@@ -107,7 +108,8 @@ local function handleEvent(ev: any)
 	end
 end
 
-function MatchService.start()
+-- onEnd é chamado (uma vez) ReturnToLobbyDelay s depois da vitória/derrota.
+function MatchService.start(onEnd: (() -> ())?)
 	container = Instance.new("Folder")
 	container.Name = "MatchModels"
 	container.Parent = workspace
@@ -139,6 +141,9 @@ function MatchService.start()
 			handleEvent(ev)
 			if ev.kind == "vitoria" or ev.kind == "derrota" then
 				ended = true
+				if onEnd then
+					task.delay(LobbyConfig.ReturnToLobbyDelay, onEnd)
+				end
 				for uid, m in models do
 					m:Destroy()
 					models[uid] = nil
