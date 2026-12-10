@@ -1,6 +1,6 @@
 # 009 — Melhorar e vender torres na partida + sons e efeitos
 
-Status: rascunho
+Status: em-andamento
 Constituição relevante: §1, §2, §6
 
 ## Objetivo
