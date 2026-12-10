@@ -1,6 +1,6 @@
 # 011 — Colocar torres em qualquer lugar + lugares altos para torres aéreas
 
-Status: em-andamento
+Status: concluída
 Constituição relevante: §1, §2, §6
 
 ## Objetivo
@@ -49,12 +49,12 @@ A criança coloca brainrots onde quiser no mapa, sem precisar dos quadrados fixo
 - Testes: `tests/Placement.spec.luau` (reescrito), `tests/Match.spec.luau` (adaptado)
 
 ## Tarefas
-- [ ] T-1 Config/Placement + Placement.validate (puro)
-- [ ] T-2 Match.placeAt e ids de torre; adaptar upgrade/sell e os testes
-- [ ] T-3 Brainrots com `placement` + bônus aéreo
-- [ ] T-4 Servidor: MapInfo, Remote novo e altura calculada
-- [ ] T-5 Cliente: fantasma verde/vermelho, destaque dos lugares altos, confirmação no toque
-- [ ] T-6 (Claude via MCP) HighGround nos 3 mapas, remover Slots
+- [x] T-1 Config/Placement + Placement.validate (puro)
+- [x] T-2 Match.placeAt e ids de torre; adaptar upgrade/sell e os testes
+- [x] T-3 Brainrots com `placement` + bônus aéreo
+- [x] T-4 Servidor: MapInfo, Remote novo e altura calculada
+- [x] T-5 Cliente: fantasma verde/vermelho, destaque dos lugares altos, confirmação no toque
+- [x] T-6 (Claude via MCP) HighGround nos 3 mapas, remover Slots
 
 ## Fora de escopo
 - Inimigos voadores.

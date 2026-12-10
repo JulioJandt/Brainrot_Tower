@@ -130,7 +130,7 @@ function TowerPanel.start()
 	upBtn.Activated:Connect(function()
 		local part = selected
 		if part then
-			upgradeRemote:FireServer(part:GetAttribute("SlotId"))
+			upgradeRemote:FireServer(part:GetAttribute("TowerUid"))
 		end
 	end)
 	sellBtn.Activated:Connect(function()
@@ -139,7 +139,7 @@ function TowerPanel.start()
 			return
 		end
 		if confirming then
-			sellRemote:FireServer(part:GetAttribute("SlotId"))
+			sellRemote:FireServer(part:GetAttribute("TowerUid"))
 			close()
 		else
 			confirming = true

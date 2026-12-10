@@ -13,8 +13,8 @@ Cada item vira uma spec. Público principal: crianças de 7 a 12 anos. A ordem g
 | 007 | Loja: diamantes por Robux (PolicyService) + gamepasses "pular animação" e "giro automático" | primeira receita |
 | 008 | HUD do lobby: diamantes, Meu Time sempre visível, objetivo atual | clareza para crianças |
 | 009 | Upgrade/venda de torres na partida, sons e efeitos ✅ | profundidade |
-| 010 | 14+ ondas por fase, chefão na última onda, chefão do mundo na fase 5 | partidas épicas |
-| 011 | Colocar torres em qualquer lugar + lugares altos para brainrots aéreos | liberdade e estratégia |
+| 010 | 14+ ondas por fase, chefão na última onda, chefão do mundo na fase 5 ✅ | partidas épicas |
+| 011 | Colocar torres em qualquer lugar + lugares altos para brainrots aéreos ✅ | liberdade e estratégia |
 | 012 | Lançamento: ícone, thumbnails, analytics de funil, badges | descoberta |
 | 013 | Gamepasses extras (2x velocidade, VIP) | mais receita |
 | 014 | Dev products extras (reviver base) | receita recorrente |

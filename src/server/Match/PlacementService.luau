@@ -10,13 +10,17 @@ local DataService = require(script.Parent.Parent:WaitForChild("Common"):WaitForC
 
 local MAX_PER_SECOND = 5
 
+local function isFinite(n: any): boolean
+	return type(n) == "number" and n == n and n > -math.huge and n < math.huge
+end
+
 local PlacementService = {}
 
 function PlacementService.start()
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("RequestPlaceTower") :: RemoteEvent
 	local history: { [Player]: { number } } = {}
 
-	remote.OnServerEvent:Connect(function(player: Player, slotId: any, towerId: any)
+	remote.OnServerEvent:Connect(function(player: Player, x: any, z: any, towerId: any)
 		local now = os.clock()
 		local list = history[player] or {}
 		history[player] = list
@@ -29,7 +33,7 @@ function PlacementService.start()
 			return
 		end
 		table.insert(list, now)
-		if type(slotId) ~= "number" or type(towerId) ~= "string" then
+		if not isFinite(x) or not isFinite(z) or type(towerId) ~= "string" then
 			warn(`[brainrot-td] RequestPlaceTower com tipos inválidos de {player.Name}`)
 			return
 		end
@@ -45,7 +49,7 @@ function PlacementService.start()
 				level = b.level
 			end
 		end
-		MatchService.place(player, slotId, towerId, level)
+		MatchService.placeAt(player, x, z, towerId, level)
 	end)
 
 	-- melhorar / vender (spec 009): mesmo limite de pedidos por jogador
@@ -67,18 +71,18 @@ function PlacementService.start()
 		return true
 	end
 	local upgradeRemote = remotes:WaitForChild("RequestUpgradeTower") :: RemoteEvent
-	upgradeRemote.OnServerEvent:Connect(function(player: Player, slotId: any)
-		if not allowed(player) or type(slotId) ~= "number" then
+	upgradeRemote.OnServerEvent:Connect(function(player: Player, uid: any)
+		if not allowed(player) or type(uid) ~= "number" then
 			return
 		end
-		MatchService.upgrade(player, slotId)
+		MatchService.upgrade(player, uid)
 	end)
 	local sellRemote = remotes:WaitForChild("RequestSellTower") :: RemoteEvent
-	sellRemote.OnServerEvent:Connect(function(player: Player, slotId: any)
-		if not allowed(player) or type(slotId) ~= "number" then
+	sellRemote.OnServerEvent:Connect(function(player: Player, uid: any)
+		if not allowed(player) or type(uid) ~= "number" then
 			return
 		end
-		MatchService.sell(player, slotId)
+		MatchService.sell(player, uid)
 	end)
 	game:GetService("Players").PlayerRemoving:Connect(function(player)
 		history[player] = nil

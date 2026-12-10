@@ -3,9 +3,21 @@ local H = require("./harness")
 local Match = require("../src/shared/Match")
 local Stages = require("../src/shared/Stages")
 
+-- Mapa de teste: caminho reto ao longo de x (z = 0); chão de 200x200; sem lugares altos.
+local MAP = {
+	bounds = { minX = -100, maxX = 100, minZ = -100, maxZ = 100 },
+	waypoints = { { x = 0, y = 0, z = 0 }, { x = 10, y = 0, z = 0 } },
+	platforms = {},
+}
+
+-- Coloca uma torre em (x, z) e devolve o id (ou nil, motivo).
+local function put(m, towerId, x, z)
+	return Match.placeAt(m, 1, x or 1, z or 10, towerId, MAP)
+end
+
 -- Caminho de 10 studs; 1 slot. Intermissão de 8 s; onda 1 = 5 Grunts (1 de dano cada).
 local function newMatch()
-	return Match.new({ { x = 0, y = 0, z = 0 }, { x = 10, y = 0, z = 0 } }, { [1] = { x = 1, y = 0, z = 1 } })
+	return Match.new(MAP.waypoints)
 end
 
 -- Começa a onda seguinte e deixa todos os inimigos chegarem ao fim.
@@ -65,11 +77,7 @@ H.describe("Match", function()
 
 	H.it("T-3 Match usa a fase recebida (multiplicadores da fase)", function()
 		local stage = { waves = {}, healthMult = 2, speedMult = 1.5 }
-		local m = Match.new(
-			{ { x = 0, y = 0, z = 0 }, { x = 10, y = 0, z = 0 } },
-			{ [1] = { x = 1, y = 0, z = 1 } },
-			stage
-		)
+		local m = Match.new(MAP.waypoints, stage)
 		H.expect(m.stage.healthMult).toBe(2)
 		H.expect(m.stage.speedMult).toBe(1.5)
 	end)
@@ -86,10 +94,10 @@ H.describe("Match melhorar e vender (009)", function()
 
 	-- Jogador 1 com uma Tralelito (custo 50) no slot 1; jogador 2 existe e não tem torres.
 	local function matchWithTower()
-		local m = Match.new(path, { [1] = { x = 1, y = 0, z = 1 }, [2] = { x = 2, y = 0, z = 2 } })
+		local m = Match.new(path)
 		Match.addPlayer(m, 1)
 		Match.addPlayer(m, 2)
-		Match.place(m, 1, 1, "Tralelito")
+		put(m, "Tralelito")
 		return m
 	end
 
@@ -106,7 +114,7 @@ H.describe("Match melhorar e vender (009)", function()
 	end
 
 	H.it("AC-3 melhorar slot vazio é recusado sem mudar nada", function()
-		local m = Match.new(path, { [1] = { x = 1, y = 0, z = 1 } })
+		local m = Match.new(path)
 		Match.addPlayer(m, 1)
 		local before = snap(m)
 		local ok, reason, ev = Match.upgrade(m, 1, 1)
@@ -116,7 +124,7 @@ H.describe("Match melhorar e vender (009)", function()
 		H.expect(snap(m)).toEqual(before)
 	end)
 
-	H.it("AC-3 slotId que não é número é recusado como slot-vazio (borda)", function()
+	H.it("AC-3 id que não é número é recusado como slot-vazio (borda)", function()
 		local m = matchWithTower()
 		local before = snap(m)
 		local ok, reason = Match.upgrade(m, 1, "1")
@@ -206,23 +214,23 @@ H.describe("Match melhorar e vender (009)", function()
 	end)
 
 	H.it("AC-4 vender com arredondado para baixo (Sapatino 70 + 49 = 119 → 71)", function()
-		local m = Match.new(path, { [1] = { x = 1, y = 0, z = 1 } })
+		local m = Match.new(path)
 		Match.addPlayer(m, 1)
 		m.coins[1] = 1000
-		Match.place(m, 1, 1, "Sapatino")
+		put(m, "Sapatino")
 		Match.upgrade(m, 1, 1)
 		local _, _, ev = Match.sell(m, 1, 1)
 		H.expect(ev.amount).toBe(71)
 	end)
 
-	H.it("AC-4 vender libera o slot", function()
+	H.it("AC-4 vender libera a área", function()
 		local m = matchWithTower()
 		Match.sell(m, 1, 1)
 		H.expect(m.towers[1]).toBeNil()
 	end)
 
 	H.it("AC-4 vender slot vazio é recusado sem mudar nada", function()
-		local m = Match.new(path, { [1] = { x = 1, y = 0, z = 1 } })
+		local m = Match.new(path)
 		Match.addPlayer(m, 1)
 		local before = snap(m)
 		local ok, reason, ev = Match.sell(m, 1, 1)
@@ -243,15 +251,16 @@ H.describe("Match melhorar e vender (009)", function()
 		H.expect(m.towers[1]).toBeTruthy()
 	end)
 
-	H.it("AC-5 depois de vender, o slot aceita uma torre nova", function()
+	H.it("AC-5 depois de vender, a área fica livre para uma torre nova", function()
 		local m = matchWithTower()
 		Match.sell(m, 1, 1)
-		local ok, reason = Match.place(m, 1, 1, "Tralelito")
-		H.expect(ok).toBe(true)
+		local id, reason = put(m, "Tralelito")
+		H.expect(id).toBe(2)
 		H.expect(reason).toBeNil()
-		H.expect(m.towers[1].owner).toBe(1)
-		H.expect(m.towers[1].level).toBe(1)
-		H.expect(m.towers[1].spent).toBe(50)
+		H.expect(m.towers[1]).toBeNil()
+		H.expect(m.towers[2].owner).toBe(1)
+		H.expect(m.towers[2].level).toBe(1)
+		H.expect(m.towers[2].spent).toBe(50)
 	end)
 
 	H.it(
@@ -265,27 +274,27 @@ H.describe("Match melhorar e vender (009)", function()
 					return seed % n
 				end
 
-				local m = Match.new(path, {
-					[1] = { x = 1, y = 0, z = 1 },
-					[2] = { x = 2, y = 0, z = 2 },
-					[3] = { x = 3, y = 0, z = 3 },
-				})
+				local m = Match.new(path)
 				Match.addPlayer(m, 1)
 				m.coins[1] = startCoins
+				local ids: { [number]: number } = {} -- área (1..3) → id da torre que está nela
 				local upgrades, sells, places = 0, 0, 0
 				for _ = 1, 500 do
 					local slot = rnd(3) + 1
 					local action = rnd(3)
 					if action == 0 then
-						if Match.place(m, 1, slot, "Tralelito") then
+						local id = put(m, "Tralelito", slot * 10, 10)
+						if id then
+							ids[slot] = id
 							places += 1
 						end
 					elseif action == 1 then
-						if Match.upgrade(m, 1, slot) then
+						if Match.upgrade(m, 1, ids[slot] or 0) then
 							upgrades += 1
 						end
 					else
-						if Match.sell(m, 1, slot) then
+						if Match.sell(m, 1, ids[slot] or 0) then
+							ids[slot] = nil
 							sells += 1
 						end
 					end
@@ -304,7 +313,7 @@ H.describe("Match melhorar e vender (009)", function()
 end)
 
 -- AC-4 (010): caminho real da Praia e "jogador simples" que coloca torres em posições fixas
--- (10 slots: 2 iniciais + lista de 8) e melhora as torres. Uma colocação por onda, se houver moedas.
+-- (10 pontos: 2 iniciais + lista de 8) e melhora as torres. Uma colocação por onda, se houver moedas.
 H.describe("Match fase 1-1 e 1-2 (010 AC-4)", function()
 	local WAYPOINTS = {
 		{ x = -90, y = 0, z = -30 },
@@ -314,7 +323,7 @@ H.describe("Match fase 1-1 e 1-2 (010 AC-4)", function()
 		{ x = 30, y = 0, z = -20 },
 		{ x = 85, y = 0, z = -20 },
 	}
-	-- slots 1 e 2 = torres iniciais; 3..10 = lista fixa de colocações (um de cada lado de cada segmento)
+	-- pontos 1 e 2 = torres iniciais; 3..10 = lista fixa de colocações (um de cada lado de cada segmento)
 	local SLOTS = {
 		[1] = { x = -60, y = 0, z = -21 },
 		[2] = { x = 0, y = 0, z = 21 },
@@ -327,25 +336,39 @@ H.describe("Match fase 1-1 e 1-2 (010 AC-4)", function()
 		[9] = { x = 57.5, y = 0, z = -11 },
 		[10] = { x = 57.5, y = 0, z = -29 },
 	}
+	local PRAIA = {
+		bounds = { minX = -150, maxX = 150, minZ = -150, maxZ = 150 },
+		waypoints = WAYPOINTS,
+		platforms = {},
+	}
 	local MAX_STEPS = 200000
 
 	-- Joga a fase inteira; devolve o estado final e a onda em que terminou.
 	local function play(mapId: string, stage: number)
-		local m = Match.new(WAYPOINTS, SLOTS, Stages.get(mapId, stage))
+		local m = Match.new(WAYPOINTS, Stages.get(mapId, stage))
 		Match.addPlayer(m, 1)
-		H.expect(Match.place(m, 1, 1, "Tralelito")).toBe(true)
-		H.expect(Match.place(m, 1, 2, "Tralelito")).toBe(true)
+		local ids: { number } = {}
+		local function placeSpot(i: number): boolean
+			local spot = SLOTS[i]
+			local id = Match.placeAt(m, 1, spot.x, spot.z, "Tralelito", PRAIA)
+			if id then
+				table.insert(ids, id)
+			end
+			return id ~= nil
+		end
+		H.expect(placeSpot(1)).toBe(true)
+		H.expect(placeSpot(2)).toBe(true)
 		local nextSlot = 3
 		local handled = -1
 		local steps = 0
 		while m.status ~= "vitoria" and m.status ~= "derrota" and steps < MAX_STEPS do
 			if m.status == "intermissao" and handled ~= m.wave then
 				handled = m.wave
-				if nextSlot <= 10 and Match.place(m, 1, nextSlot, "Tralelito") then
+				if nextSlot <= 10 and placeSpot(nextSlot) then
 					nextSlot += 1
 				end
-				for slot = 1, 10 do
-					Match.upgrade(m, 1, slot)
+				for _, id in ids do
+					Match.upgrade(m, 1, id)
 				end
 			end
 			Match.step(m, 0.1)

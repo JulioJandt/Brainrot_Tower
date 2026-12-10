@@ -30,7 +30,7 @@ O código procura estes nomes. Se mudar no Studio, atualize aqui.
 ## Partida
 - Fonte do mapa: `Workspace.Map` (001; fallback se `ServerStorage.Maps.<mapId>` não existir)
   - `Waypoints/1..n`
-  - `Slots/SlotN`: atributo `SlotId`
+  - `Ground` (Part: limites do chão) e `HighGround/` (lugares altos, ver abaixo); o código não usa mais `Slots`
   - `Base` e `EnemySpawn`
 - 003 em diante: `ServerStorage.Maps.<mapId>`, com a mesma estrutura, mais `Ground` e `Deco*`. O modo partida copia o mapa da fase para `Workspace.Map`.
   - Mapas já montados: `praia` (10 slots), `floresta` (14 slots) e `cidade` (18 slots).
@@ -46,4 +46,4 @@ O servidor grava o atributo `Status` (ex.: "2/4 · 12 s") em cada `CapsuleN`; o 
   - filhos: `Top`, a tampa colorida sem colisão, e `Step` (degraus decorativos).
 - Plataforma para o código: `center` = Position (x, z), `size` = Size (x, z), `topY` = atributo TopY.
 - Quantidade: praia = 5, floresta = 6, cidade = 6.
-- Os `Slots/` antigos continuam lá até a 011 trocar o código. A 011 apaga essa pasta.
+- A pasta `Slots/` antiga não é mais lida pelo código (011); pode ser apagada dos mapas.

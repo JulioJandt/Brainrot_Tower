@@ -2,9 +2,12 @@
 -- Máquina de estados da partida (pura). Avança por Match.step(dt).
 local Brainrots = require("./Brainrots")
 local Combat = require("./Combat")
+local BrainrotsConfig = require("./Config/Brainrots")
 local Economy = require("./Economy")
 local Enemies = require("./Config/Enemies")
 local Path = require("./Path")
+local Placement = require("./Placement")
+local PlacementConfig = require("./Config/Placement")
 local Targeting = require("./Targeting")
 local Upgrades = require("./Upgrades")
 
@@ -21,7 +24,8 @@ export type EnemyState = {
 	pos: Path.Vec,
 }
 export type TowerState = {
-	slotId: number,
+	id: number, -- id numérico da torre (sequencial)
+	air: boolean,
 	towerId: string,
 	level: number, -- nível da partida (1..MaxLevel)
 	brLevel: number, -- nível da coleção (005)
@@ -42,7 +46,7 @@ export type State = {
 	stage: StageDef,
 	waypoints: { Path.Vec },
 	pathLength: number,
-	slots: { [number]: Path.Vec },
+	nextTowerId: number,
 	towers: { [number]: TowerState },
 	enemies: { EnemyState },
 	queue: { Waves.Spawn },
@@ -54,7 +58,9 @@ export type State = {
 local Match = {}
 
 -- stage opcional: sem ela usa o Config/Waves fixo (multiplicadores 1).
-function Match.new(waypoints: { Path.Vec }, slots: { [number]: Path.Vec }, stage: StageDef?): State
+-- Aceita Match.new(waypoints, stage?) (e o formato antigo com um 2º argumento ignorado).
+function Match.new(waypoints: { Path.Vec }, second: any?, third: any?): State
+	local stage: StageDef? = if type(second) == "table" and second.waves ~= nil then second else third
 	return {
 		status = "intermissao",
 		wave = 0,
@@ -65,7 +71,7 @@ function Match.new(waypoints: { Path.Vec }, slots: { [number]: Path.Vec }, stage
 		stage = stage or { waves = WavesConfig.List, healthMult = 1, speedMult = 1 },
 		waypoints = waypoints,
 		pathLength = Path.length(waypoints),
-		slots = slots,
+		nextTowerId = 1,
 		towers = {},
 		enemies = {},
 		queue = {},
@@ -81,57 +87,69 @@ function Match.addPlayer(m: State, playerId: number)
 	end
 end
 
--- Validação pura do pedido de colocação (AC-7). Devolve (ok, motivo).
-function Match.canPlace(m: State, playerId: number, slotId: any, towerId: any): (boolean, string?)
-	if type(slotId) ~= "number" or m.slots[slotId] == nil then
-		return false, "slot-inexistente"
-	end
-	if type(towerId) ~= "string" or Brainrots.get(towerId) == nil then
-		return false, "torre-desconhecida"
-	end
-	if m.towers[slotId] ~= nil then
-		return false, "slot-ocupado"
-	end
-	if not Economy.canAfford(m.coins[playerId] or 0, (Brainrots.get(towerId) :: any).cost) then
-		return false, "sem-moedas"
-	end
-	return true, nil
-end
-
+-- Coloca uma torre em (x, z) (spec 011). Valida pelo Placement, cobra as moedas e devolve
+-- (id da torre, nil) ou (nil, motivo). A altura (y) é calculada aqui, nunca vem do cliente.
 -- level opcional (padrão 1): vem do perfil, validado pelo servidor.
-function Match.place(
+function Match.placeAt(
 	m: State,
 	playerId: number,
-	slotId: any,
+	x: any,
+	z: any,
 	towerId: any,
+	map: Placement.MapInfo,
 	level: number?
-): (boolean, string?)
-	local ok, reason = Match.canPlace(m, playerId, slotId, towerId)
-	if not ok then
-		return false, reason
+): (number?, string?)
+	if m.status == "vitoria" or m.status == "derrota" then
+		return nil, "partida-encerrada"
 	end
-	local def = Brainrots.get(towerId) :: any
+	local def = Brainrots.get(towerId)
+	if def == nil then
+		return nil, "torre-desconhecida"
+	end
+	if type(x) ~= "number" or type(z) ~= "number" then
+		return nil, "fora-do-mapa"
+	end
+	local ok, reason = Placement.validate({ x = x, z = z }, def.placement, map, m.towers)
+	if not ok then
+		return nil, reason
+	end
+	if not Economy.canAfford(m.coins[playerId] or 0, def.cost) then
+		return nil, "sem-moedas"
+	end
 	m.coins[playerId] = (Economy.spend(m.coins[playerId], def.cost))
-	m.towers[slotId] = {
-		slotId = slotId,
+	local id = m.nextTowerId
+	m.nextTowerId += 1
+	local air = def.placement == "air"
+	m.towers[id] = {
+		id = id,
+		air = air,
 		towerId = towerId,
 		level = 1,
 		brLevel = level or 1,
 		spent = def.cost,
 		owner = playerId,
 		cooldown = 0,
-		pos = m.slots[slotId],
-		range = def.range,
+		pos = { x = x, y = Placement.heightAt(x, z, def.placement, map), z = z },
+		range = Match.rangeOf(def, air, level or 1, 1),
 	}
-	return true, nil
+	return id, nil
+end
+
+-- Alcance final: nível da coleção + nível da partida + bônus aéreo.
+function Match.rangeOf(def: BrainrotsConfig.BrainrotDef, air: boolean, brLevel: number, level: number): number
+	local range = Upgrades.stats(def, brLevel, level).range
+	if air then
+		range *= 1 + PlacementConfig.AirRangeBonus
+	end
+	return range
 end
 
 -- Melhora a torre do jogador. Devolve (ok, motivo, evento "upgraded").
-function Match.upgrade(m: State, playerId: number, slotId: any): (boolean, string?, Event?)
+function Match.upgrade(m: State, playerId: number, id: any): (boolean, string?, Event?)
 	if m.status == "vitoria" or m.status == "derrota" then
 		return false, "partida-encerrada", nil
 	end
-	local t = if type(slotId) == "number" then m.towers[slotId] else nil
+	local t = if type(id) == "number" then m.towers[id] else nil
 	if t == nil then
 		return false, "slot-vazio", nil
 	end
@@ -149,16 +167,16 @@ function Match.upgrade(m: State, playerId: number, slotId: any): (boolean, strin
 	m.coins[playerId] = (Economy.spend(m.coins[playerId], price))
 	t.level += 1
 	t.spent += price
-	t.range = Upgrades.stats(def, t.brLevel, t.level).range
+	t.range = Match.rangeOf(def, t.air, t.brLevel, t.level)
 	return true, nil, { kind = "upgraded", tower = t, owner = playerId }
 end
 
--- Vende a torre: devolve SellRefund do gasto e libera o slot. Devolve (ok, motivo, evento "sold").
-function Match.sell(m: State, playerId: number, slotId: any): (boolean, string?, Event?)
+-- Vende a torre: devolve SellRefund do gasto e libera a área. Devolve (ok, motivo, evento "sold").
+function Match.sell(m: State, playerId: number, id: any): (boolean, string?, Event?)
 	if m.status == "vitoria" or m.status == "derrota" then
 		return false, "partida-encerrada", nil
 	end
-	local t = if type(slotId) == "number" then m.towers[slotId] else nil
+	local t = if type(id) == "number" then m.towers[id] else nil
 	if t == nil then
 		return false, "slot-vazio", nil
 	end
@@ -167,7 +185,7 @@ function Match.sell(m: State, playerId: number, slotId: any): (boolean, string?,
 	end
 	local refund = Upgrades.refund(t.spent)
 	m.coins[playerId] = (m.coins[playerId] or 0) + refund
-	m.towers[slotId] = nil
+	m.towers[id] = nil
 	return true, nil, { kind = "sold", tower = t, owner = playerId, amount = refund }
 end
 

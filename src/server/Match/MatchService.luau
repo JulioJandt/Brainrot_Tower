@@ -37,6 +37,7 @@ end
 local MatchService = {}
 
 local state: any = nil
+local mapInfo: any = nil
 local models: { [number]: BasePart } = {}
 local towerModels: { [number]: BasePart } = {}
 local container: Folder
@@ -59,7 +60,8 @@ local function makePart(name: string, color: Color3, size: Vector3, pos: Vector3
 	return part
 end
 
-local function loadMap(): ({ any }, { [number]: any }, { [number]: Vector3 })
+-- Monta o MapInfo (puro) a partir de Workspace.Map: Ground (limites), Waypoints e HighGround.
+local function loadMap(): (any, { any })
 	local map = workspace:WaitForChild("Map")
 	local wpParts = map:WaitForChild("Waypoints"):GetChildren()
 	table.sort(wpParts, function(a, b)
@@ -71,21 +73,43 @@ local function loadMap(): ({ any }, { [number]: any }, { [number]: Vector3 })
 			table.insert(waypoints, toVec(p.Position))
 		end
 	end
-	local slots, slotPositions = {}, {}
-	for _, p in map:WaitForChild("Slots"):GetChildren() do
-		local id = p:GetAttribute("SlotId")
-		if p:IsA("BasePart") and type(id) == "number" then
-			slots[id] = toVec(p.Position)
-			slotPositions[id] = p.Position
+	local ground = map:WaitForChild("Ground") :: BasePart
+	local platforms = {}
+	local high = map:FindFirstChild("HighGround")
+	if high then
+		for _, p in high:GetChildren() do
+			if p:IsA("BasePart") then
+				local topY = p:GetAttribute("TopY")
+				table.insert(platforms, {
+					center = { x = p.Position.X, z = p.Position.Z },
+					size = { x = p.Size.X, z = p.Size.Z },
+					topY = if type(topY) == "number" then topY else p.Position.Y + p.Size.Y / 2,
+				})
+			end
 		end
 	end
-	return waypoints, slots, slotPositions
+	local info = {
+		bounds = {
+			minX = ground.Position.X - ground.Size.X / 2,
+			maxX = ground.Position.X + ground.Size.X / 2,
+			minZ = ground.Position.Z - ground.Size.Z / 2,
+			maxZ = ground.Position.Z + ground.Size.Z / 2,
+		},
+		groundY = ground.Position.Y + ground.Size.Y / 2,
+		waypoints = waypoints,
+		platforms = platforms,
+	}
+	return info, waypoints
 end
 
 local function publishTeam(player: Player, profile: any)
 	local ids = {}
 	for _, id in profile.team do
 		table.insert(ids, tostring(id))
+	end
+	-- nível da coleção de cada brainrot do time (o cliente usa no anel de alcance do fantasma)
+	for _, b in profile.brainrots do
+		player:SetAttribute("BrLevel_" .. tostring(b.id), b.level)
 	end
 	player:SetAttribute("Team", table.concat(ids, ","))
 end
@@ -154,7 +178,8 @@ end
 local TOWER_BASE = Vector3.new(3, 5, 3)
 
 local function writeTowerAttributes(part: BasePart, t: any)
-	part:SetAttribute("SlotId", t.slotId)
+	part:SetAttribute("TowerUid", t.id)
+	part:SetAttribute("Air", t.air)
 	part:SetAttribute("OwnerId", t.owner)
 	part:SetAttribute("TowerId", t.towerId)
 	part:SetAttribute("Level", t.level)
@@ -167,7 +192,7 @@ end
 local function applyUpgradeVisual(part: BasePart, level: number)
 	local scale = 1 + 0.12 * (level - 1)
 	part.Size = TOWER_BASE * scale
-	local slotPos = state.slots[part:GetAttribute("SlotId")]
+	local slotPos = state.towers[part:GetAttribute("TowerUid")].pos
 	part.Position = Vector3.new(slotPos.x, slotPos.y + part.Size.Y / 2, slotPos.z)
 	part.Material = if level > 1 then Enum.Material.Neon else Enum.Material.Plastic
 	local star = part:FindFirstChild("Star")
@@ -195,44 +220,43 @@ local function applyUpgradeVisual(part: BasePart, level: number)
 	gui.Enabled = level > 1
 end
 
--- Chamado pelo PlacementService (já validado o formato). Devolve (ok, motivo).
-function MatchService.place(
+-- Chamado pelo PlacementService (já validados o formato e os números finitos).
+-- A altura é calculada aqui pelo Match; o cliente manda só x e z. Devolve (ok, motivo).
+function MatchService.placeAt(
 	player: Player,
-	slotId: number,
+	x: number,
+	z: number,
 	towerId: string,
 	level: number?
 ): (boolean, string?)
-	if state == nil then
+	if state == nil or mapInfo == nil then
 		return false, "partida-nao-iniciada"
 	end
-	local ok, reason = Match.place(state, player.UserId, slotId, towerId, level)
-	if not ok then
-		warn(`[brainrot-td] colocação recusada ({player.Name}, slot {slotId}, {towerId}): {reason}`)
+	local uid, reason = Match.placeAt(state, player.UserId, x, z, towerId, mapInfo, level)
+	if uid == nil then
+		warn(`[brainrot-td] colocação recusada ({player.Name}, {towerId}): {reason}`)
+		return false, reason
 	end
-	if ok then
-		placed[player.UserId] = (placed[player.UserId] or 0) + 1
-		local pos = state.slots[slotId]
-		local part =
-			makePart(towerId, towerColor(towerId), TOWER_BASE, Vector3.new(pos.x, pos.y + 2.5, pos.z))
-		part.Name = towerId
-		towerModels[slotId] = part
-		writeTowerAttributes(part, state.towers[slotId])
-	end
-	return ok, reason
+	placed[player.UserId] = (placed[player.UserId] or 0) + 1
+	local pos = state.towers[uid].pos
+	local part = makePart(towerId, towerColor(towerId), TOWER_BASE, Vector3.new(pos.x, pos.y + 2.5, pos.z))
+	towerModels[uid] = part
+	writeTowerAttributes(part, state.towers[uid])
+	return true, nil
 end
 
 -- Pedido de melhoria (já validado o formato). A regra (dono, moedas, nível) é do Match.
-function MatchService.upgrade(player: Player, slotId: number): boolean
+function MatchService.upgrade(player: Player, uid: number): boolean
 	if state == nil then
 		return false
 	end
-	local ok, reason = Match.upgrade(state, player.UserId, slotId)
+	local ok, reason = Match.upgrade(state, player.UserId, uid)
 	if not ok then
-		warn(`[brainrot-td] melhoria recusada ({player.Name}, slot {slotId}): {reason}`)
+		warn(`[brainrot-td] melhoria recusada ({player.Name}, torre {uid}): {reason}`)
 		return false
 	end
-	local part = towerModels[slotId]
-	local t = state.towers[slotId]
+	local part = towerModels[uid]
+	local t = state.towers[uid]
 	if part and t then
 		writeTowerAttributes(part, t)
 		applyUpgradeVisual(part, t.level)
@@ -240,17 +264,17 @@ function MatchService.upgrade(player: Player, slotId: number): boolean
 	return true
 end
 
-function MatchService.sell(player: Player, slotId: number): boolean
+function MatchService.sell(player: Player, uid: number): boolean
 	if state == nil then
 		return false
 	end
-	local ok, reason = Match.sell(state, player.UserId, slotId)
+	local ok, reason = Match.sell(state, player.UserId, uid)
 	if not ok then
-		warn(`[brainrot-td] venda recusada ({player.Name}, slot {slotId}): {reason}`)
+		warn(`[brainrot-td] venda recusada ({player.Name}, torre {uid}): {reason}`)
 		return false
 	end
-	local part = towerModels[slotId]
-	towerModels[slotId] = nil
+	local part = towerModels[uid]
+	towerModels[uid] = nil
 	if part then
 		part:SetAttribute("Sold", true) -- o cliente mostra o "puf"
 		part.Transparency = 1
@@ -342,7 +366,8 @@ function MatchService.start(mapId: string, stageNumber: number, onEnd: (() -> ()
 			state.coins[player.UserId] = nil
 		end
 	end)
-	local waypoints, slots = loadMap()
+	local info, waypoints = loadMap()
+	mapInfo = info
 	if #waypoints < 2 then
 		warn("[brainrot-td] Map.Waypoints precisa de pelo menos 2 partes; partida não iniciada")
 		return
@@ -352,7 +377,7 @@ function MatchService.start(mapId: string, stageNumber: number, onEnd: (() -> ()
 		warn(`[brainrot-td] fase inexistente: {mapId} {stageNumber}`)
 		return
 	end
-	state = Match.new(waypoints, slots, stageDef)
+	state = Match.new(waypoints, stageDef)
 	for _, player in Players:GetPlayers() do
 		Match.addPlayer(state, player.UserId)
 	end

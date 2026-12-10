@@ -16,14 +16,16 @@ H.describe("Núcleo (smoke)", function()
 		H.expect(Path.positionAt(wp, 5).x).toBe(5)
 		H.expect(Path.positionAt(wp, 50).x).toBe(10)
 	end)
-	H.it("Match place", function()
-		local m = Match.new(
-			{ { x = 0, y = 0, z = 0 }, { x = 10, y = 0, z = 0 } },
-			{ [1] = { x = 1, y = 0, z = 1 } }
-		)
+	H.it("Match placeAt", function()
+		local m = Match.new({ { x = 0, y = 0, z = 0 }, { x = 10, y = 0, z = 0 } })
+		local map = {
+			bounds = { minX = -50, maxX = 50, minZ = -50, maxZ = 50 },
+			waypoints = m.waypoints,
+			platforms = {},
+		}
 		Match.addPlayer(m, 1)
-		H.expect((Match.place(m, 1, 1, "Tralelito"))).toBe(true)
-		H.expect((Match.place(m, 1, 1, "Tralelito"))).toBe(false)
+		H.expect((Match.placeAt(m, 1, 1, 10, "Tralelito", map))).toBe(1)
+		H.expect((Match.placeAt(m, 1, 1, 10, "Tralelito", map))).toBeNil()
 	end)
 end)
 
