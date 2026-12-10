@@ -1,6 +1,6 @@
 # 004 — Modo história, seletor de mapas e HUD da partida
 
-Status: aprovada
+Status: em-andamento
 Constituição relevante: §1, §2, §3, §5
 
 ## Objetivo
