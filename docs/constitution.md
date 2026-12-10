@@ -36,7 +36,8 @@ Regras permanentes. Specs não podem contrariá-las; para mudar uma regra, edite
 - IDs de produtos/passes só em `src/shared/Config/Products.luau`.
 
 ## 5. Conteúdo e direitos
-- Personagens brainrot **originais** (nome, modelo, som). Não usar nomes/imagens de memes de terceiros
+- Personagens brainrot **originais ou paródias** (nome, modelo, som). Paródia = inspirada no estilo, mas com nome
+  e visual claramente diferentes do meme famoso (ex.: "Tralelito Tralali"). Não usar nomes/imagens exatos de memes de terceiros
   nem de outros jogos: risco de denúncia e remoção do jogo.
 - Respeitar as Community Standards e a classificação de maturidade do Roblox.
 

@@ -1,17 +1,20 @@
 # Roadmap
 
-Cada item vira uma spec. Ordem pensada para ter algo jogável cedo e monetizar só quando já houver retenção.
+Cada item vira uma spec. Público principal: crianças de 7 a 12 anos. A ordem garante algo jogável cedo; a monetização só entra quando já houver retenção.
 
 | # | Feature | Por quê |
 |---|---|---|
-| 001 | Núcleo TD: caminho, ondas, torres, moedas, vida da base, vitória/derrota | jogo existir |
-| 002 | UI básica: moedas, onda, vida, menu de torres, upgrade/venda | jogável por outros |
-| 003 | Salvamento (DataStore + trava de sessão): nível, brainrots desbloqueados | progressão |
-| 004 | Coleção de brainrots: desbloquear torres com moeda do jogo, raridades | retenção |
-| 005 | Monetização I: gamepasses (2x velocidade, VIP, +1 slot) | primeira receita |
-| 006 | Monetização II: dev products (pacote de moedas, reviver base) com ProcessReceipt idempotente | receita recorrente |
-| 007 | Ovos/gacha com probabilidades visíveis + PolicyService | receita (com regras §4) |
-| 008 | Lançamento: ícone, thumbnails, tutorial, analytics de funil, badges | descoberta |
-| 009 | Recompensas diárias, códigos, eventos de fim de semana | retenção de longo prazo |
+| 001 | Núcleo TD: caminho, ondas, torres, moedas, vida da base, vitória/derrota ✅ | jogo existir |
+| 002 | Dados do jogador: DataStore + trava de sessão (diamantes, brainrots, time, progresso, missões, pity) | progressão |
+| 003 | Lobby e partida no mesmo place + teleporte lobby↔partida (solo e cápsulas de até 4) | estrutura do jogo |
+| 004 | Modo história: 3 mapas × 5 fases, seletor no Portal, estrelas, HUD da partida | conteúdo |
+| 005 | Máquina de Brainrots (gacha com diamantes, pity 50, raridade Secreta) + "Meu Time" + elenco-paródia | retenção |
+| 006 | Missões (Trilha do Iniciante + diárias) + Capitão Bigorna | onboarding e retenção diária |
+| 007 | Loja: diamantes por Robux (PolicyService) + gamepasses "pular animação" e "giro automático" | primeira receita |
+| 008 | Upgrade/venda de torres na partida, sons e efeitos | profundidade |
+| 009 | Lançamento: ícone, thumbnails, analytics de funil, badges | descoberta |
+| 010 | Gamepasses extras (2x velocidade, VIP) | mais receita |
+| 011 | Dev products extras (reviver base) | receita recorrente |
+| 012 | Eventos de fim de semana, códigos | retenção de longo prazo |
 
-Métricas a acompanhar após lançar (Creator Hub → Analytics): retenção D1/D7, tempo de sessão, conversão de pagantes, ARPDAU.
+Métricas a acompanhar depois do lançamento (Creator Hub → Analytics): retenção D1 e D7, tempo de sessão, conversão de pagantes e ARPDAU.
