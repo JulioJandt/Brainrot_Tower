@@ -11,10 +11,11 @@ Cada item vira uma spec. Público principal: crianças de 7 a 12 anos. A ordem g
 | 005 | Máquina de Brainrots (gacha com diamantes, pity 50, raridade Secreta) + "Meu Time" + elenco-paródia | retenção |
 | 006 | Missões (Trilha do Iniciante + diárias) + Capitão Bigorna | onboarding e retenção diária |
 | 007 | Loja: diamantes por Robux (PolicyService) + gamepasses "pular animação" e "giro automático" | primeira receita |
-| 008 | Upgrade/venda de torres na partida, sons e efeitos | profundidade |
-| 009 | Lançamento: ícone, thumbnails, analytics de funil, badges | descoberta |
-| 010 | Gamepasses extras (2x velocidade, VIP) | mais receita |
-| 011 | Dev products extras (reviver base) | receita recorrente |
-| 012 | Eventos de fim de semana, códigos | retenção de longo prazo |
+| 008 | HUD do lobby: diamantes, Meu Time sempre visível, objetivo atual | clareza para crianças |
+| 009 | Upgrade/venda de torres na partida, sons e efeitos | profundidade |
+| 010 | Lançamento: ícone, thumbnails, analytics de funil, badges | descoberta |
+| 011 | Gamepasses extras (2x velocidade, VIP) | mais receita |
+| 012 | Dev products extras (reviver base) | receita recorrente |
+| 013 | Eventos de fim de semana, códigos | retenção de longo prazo |
 
 Métricas a acompanhar depois do lançamento (Creator Hub → Analytics): retenção D1 e D7, tempo de sessão, conversão de pagantes e ARPDAU.
