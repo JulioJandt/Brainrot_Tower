@@ -1,6 +1,6 @@
 # 002 — Dados do jogador
 
-Status: aprovada
+Status: em-andamento
 Constituição relevante: §1, §2, §3, §6
 
 ## Objetivo
