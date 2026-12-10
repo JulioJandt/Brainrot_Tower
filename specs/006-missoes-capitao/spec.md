@@ -1,6 +1,6 @@
 # 006 — Missões e Capitão Bigorna
 
-Status: aprovada
+Status: em-andamento
 Constituição relevante: §1, §2, §5
 
 ## Objetivo
