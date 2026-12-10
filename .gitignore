@@ -1,0 +1,12 @@
+# places locais (o place oficial fica versionado no Roblox)
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+# ferramentas
+roblox.d.luau
+/Packages
+/ServerPackages
+sourcemap.json
+.env
+.claude/settings.local.json
