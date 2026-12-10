@@ -1,6 +1,6 @@
 # 003 — Lobby e partida no mesmo place + teleporte
 
-Status: aprovada
+Status: em-andamento
 Constituição relevante: §1, §2, §3
 
 ## Objetivo
