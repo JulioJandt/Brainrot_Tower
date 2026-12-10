@@ -21,6 +21,7 @@ else
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("TeamMenu")).start()
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("MissionsMenu")).start()
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("ShopMenu")).start()
+	require(script.Parent:WaitForChild("Lobby"):WaitForChild("QuickTravel")).start()
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("CaptainController")).start()
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("TutorialArrow")).start()
 end

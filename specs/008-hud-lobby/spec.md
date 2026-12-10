@@ -22,6 +22,7 @@ No lobby, a criança sempre vê quantos diamantes tem, quem está no seu time e 
   - clicar em qualquer cartão abre o TeamMenu.
   - Em tela pequena (celular), o painel encolhe para ícones.
 - AC-5 [studio] Os botões Meu Time e 🛒 ficam numa coluna à esquerda, grandes, com ícone antes do texto. Não podem sobrepor o painel do time nem os controles do celular.
+- AC-6 [studio] O botão "🥚 Girar" na coluna leva o jogador até a Máquina de Brainrots (peça `GachaArea.GachaSpawn`), com espera de 1 s entre usos. (Pedido do humano depois da conclusão.)
 
 ## Design
 - Pura: `src/shared/LobbyHud.luau`, que lê Config/Brainrots, Config/Gacha e Config/Missions.

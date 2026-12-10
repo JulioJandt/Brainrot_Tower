@@ -13,7 +13,7 @@ O código procura estes nomes. Se mudar no Studio, atualize aqui.
     - `Capsule1..4`: cilindros de vidro sem colisão; atributo `CapsuleId` = 1..4
     - `CapsuleBase1..4`: base de cada cápsula
   - `Sign`
-- `GachaArea/`
+- `GachaArea/` (inclui `GachaSpawn`: plataforma neon onde o botão "🥚 Girar" deixa o jogador)
   - peças: `MachineBase`, `MachineGlobe`, `Egg1..14`, `Knob`
   - `MachineTrigger`: invisível; dá para colocar um ProximityPrompt
   - `Sign`
@@ -22,7 +22,7 @@ O código procura estes nomes. Se mudar no Studio, atualize aqui.
     - peças: `Head`, `AnvilHelmet`, `Cape`, `Mustache`, `HammerHandle`, `HammerHead`
   - paredes, `Roof`, `Sign`
 
-- `Decor/`: só enfeites, que o código não usa.
+- `Decor/` e `Decor2/`: só enfeites, que o código não usa.
   - palmeiras, nuvens, caminhos, flores, anel do portal, enfeites da máquina, toldo e bigorna da casa;
   - pilares e balões da praça, lago com ponte, cogumelos, bancos e barco.
 - Iluminação: Atmosphere, ColorCorrection e Bloom no Lighting. O Baseplate virou mar (Glass azul).
