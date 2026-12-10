@@ -5,7 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Strings = require(Shared:WaitForChild("Strings")) :: any
-local Towers = require(Shared:WaitForChild("Config"):WaitForChild("Towers")) :: any
+local Towers = require(Shared:WaitForChild("Config"):WaitForChild("Brainrots")) :: any
 local PlacementController = require(script.Parent:WaitForChild("PlacementController")) :: any
 
 local MAX_SLOTS = 4

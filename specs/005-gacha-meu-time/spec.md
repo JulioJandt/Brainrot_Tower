@@ -1,6 +1,6 @@
 # 005 — Máquina de Brainrots (gacha) e "Meu Time"
 
-Status: em-andamento
+Status: concluída
 Constituição relevante: §1, §2, §4, §5
 
 ## Objetivo
@@ -57,12 +57,12 @@ A criança gasta diamantes para tirar brainrots-paródia, sempre vendo as probab
 - Testes: `tests/{Gacha,Team,Brainrots}.spec.luau`
 
 ## Tarefas
-- [ ] T-1 Config Brainrots/Gacha + Brainrots.stats
-- [ ] T-2 Gacha.roll/spin + Team
-- [ ] T-3 A partida usa Brainrots + nível
-- [ ] T-4 GachaService + Remotes
-- [ ] T-5 GachaMenu (probabilidades, pity, revelação)
-- [ ] T-6 TeamMenu
+- [x] T-1 Config Brainrots/Gacha + Brainrots.stats
+- [x] T-2 Gacha.roll/spin + Team
+- [x] T-3 A partida usa Brainrots + nível
+- [x] T-4 GachaService + Remotes
+- [x] T-5 GachaMenu (probabilidades, pity, revelação)
+- [x] T-6 TeamMenu
 
 ## Fora de escopo
 Loja com Robux (007), troca entre jogadores (proibida), modelos 3D finais.

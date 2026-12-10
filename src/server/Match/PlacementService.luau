@@ -37,7 +37,13 @@ function PlacementService.start()
 			warn(`[brainrot-td] {player.Name} tentou colocar {towerId} fora do time`)
 			return
 		end
-		MatchService.place(player, slotId, towerId)
+		local level = 1
+		for _, b in profile.brainrots do
+			if b.id == towerId then
+				level = b.level
+			end
+		end
+		MatchService.place(player, slotId, towerId, level)
 	end)
 	game:GetService("Players").PlayerRemoving:Connect(function(player)
 		history[player] = nil

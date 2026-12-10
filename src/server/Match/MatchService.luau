@@ -17,10 +17,14 @@ local COLORS: { [string]: Color3 } = {
 	Grunt = Color3.fromRGB(90, 200, 90),
 	Runner = Color3.fromRGB(240, 220, 60),
 	Tank = Color3.fromRGB(180, 60, 60),
-	Tralala = Color3.fromRGB(80, 140, 255),
-	Bombardilo = Color3.fromRGB(255, 140, 40),
-	Cappuccin = Color3.fromRGB(170, 110, 70),
 }
+
+local BrainrotsConfig = require(Shared:WaitForChild("Config"):WaitForChild("Brainrots")) :: any
+
+local function towerColor(id: string): Color3
+	local def = BrainrotsConfig[id]
+	return if def then Color3.fromRGB(def.color.r, def.color.g, def.color.b) else Color3.new(1, 1, 1)
+end
 
 local MatchService = {}
 
@@ -122,22 +126,22 @@ function MatchService.getState(): any
 end
 
 -- Chamado pelo PlacementService (já validado o formato). Devolve (ok, motivo).
-function MatchService.place(player: Player, slotId: number, towerId: string): (boolean, string?)
+function MatchService.place(
+	player: Player,
+	slotId: number,
+	towerId: string,
+	level: number?
+): (boolean, string?)
 	if state == nil then
 		return false, "partida-nao-iniciada"
 	end
-	local ok, reason = Match.place(state, player.UserId, slotId, towerId)
+	local ok, reason = Match.place(state, player.UserId, slotId, towerId, level)
 	if not ok then
 		warn(`[brainrot-td] colocação recusada ({player.Name}, slot {slotId}, {towerId}): {reason}`)
 	end
 	if ok then
 		local pos = state.slots[slotId]
-		makePart(
-			towerId,
-			COLORS[towerId] or Color3.new(1, 1, 1),
-			Vector3.new(3, 5, 3),
-			Vector3.new(pos.x, pos.y + 2.5, pos.z)
-		)
+		makePart(towerId, towerColor(towerId), Vector3.new(3, 5, 3), Vector3.new(pos.x, pos.y + 2.5, pos.z))
 	end
 	return ok, reason
 end

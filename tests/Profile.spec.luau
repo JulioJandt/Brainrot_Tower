@@ -59,11 +59,11 @@ H.describe("Profile", function()
 	H.it("AC-2 Profile.migrate mantém brainrots e fases existentes", function()
 		local p = Profile.migrate({
 			version = 1,
-			brainrots = { { id = "Bombardino", level = 3 } },
+			brainrots = { { id = "Jacarelli", level = 3 } },
 			stages = { ["1-1"] = true, ["1-2"] = true },
 		})
 		H.expect(#p.brainrots).toBe(1)
-		H.expect(p.brainrots[1].id).toBe("Bombardino")
+		H.expect(p.brainrots[1].id).toBe("Jacarelli")
 		H.expect(p.brainrots[1].level).toBe(3)
 		H.expect(p.stages["1-2"]).toBe(true)
 	end)

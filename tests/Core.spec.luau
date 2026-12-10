@@ -22,8 +22,8 @@ H.describe("Núcleo (smoke)", function()
 			{ [1] = { x = 1, y = 0, z = 1 } }
 		)
 		Match.addPlayer(m, 1)
-		H.expect((Match.place(m, 1, 1, "Tralala"))).toBe(true)
-		H.expect((Match.place(m, 1, 1, "Tralala"))).toBe(false)
+		H.expect((Match.place(m, 1, 1, "Tralelito"))).toBe(true)
+		H.expect((Match.place(m, 1, 1, "Tralelito"))).toBe(false)
 	end)
 end)
 

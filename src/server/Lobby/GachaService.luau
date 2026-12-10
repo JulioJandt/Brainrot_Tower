@@ -1,0 +1,130 @@
+--!strict
+-- Máquina de brainrots e "Meu Time". O servidor sorteia, cobra e salva ANTES de avisar o cliente.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Gacha = require(Shared:WaitForChild("Gacha")) :: any
+local Team = require(Shared:WaitForChild("Team")) :: any
+local GachaConfig = require(Shared:WaitForChild("Config"):WaitForChild("Gacha")) :: any
+local Strings = require(Shared:WaitForChild("Strings")) :: any
+local DataService = require(script.Parent.Parent:WaitForChild("Common"):WaitForChild("DataService")) :: any
+
+local GachaService = {}
+
+local lastSpin: { [Player]: number } = {}
+local lastTeam: { [Player]: number } = {}
+local spinning: { [Player]: boolean } = {}
+
+local function notify(player: Player, text: string)
+	local remote = ReplicatedStorage.Remotes:FindFirstChild("Notify")
+	if remote and remote:IsA("RemoteEvent") then
+		remote:FireClient(player, text)
+	end
+end
+
+-- Gancho da spec 007: perfil.passes ("pular animação", "giro automático") é lido pelo cliente via sync.
+local function handleSpin(player: Player, quantity: any, result: RemoteEvent)
+	local now = os.clock()
+	if spinning[player] or (lastSpin[player] and now - lastSpin[player] < GachaConfig.SpinCooldown) then
+		result:FireClient(player, { ok = false, reason = "ocupado" })
+		return
+	end
+	if type(quantity) ~= "number" or GachaConfig.SpinPrices[quantity] == nil then
+		warn(`[brainrot-td] RequestSpin inválido de {player.Name}`)
+		return
+	end
+	spinning[player] = true
+	lastSpin[player] = now
+	local rng = Random.new()
+	local ok, outcome = false, nil :: any
+	local applied = DataService.update(player, function(profile: any)
+		ok, outcome = Gacha.spin(profile, quantity, rng)
+	end)
+	if not applied then
+		spinning[player] = nil
+		return
+	end
+	if not ok then
+		spinning[player] = nil
+		result:FireClient(player, { ok = false, reason = outcome })
+		return
+	end
+	-- Decisão (igual à 004): se o save falhar após 3 tentativas, revela mesmo assim. O perfil em
+	-- memória é consistente e sai no autosave/saída do jogador.
+	local saved = DataService.save(player)
+	for _ = 1, 2 do
+		if saved then
+			break
+		end
+		task.wait(1)
+		saved = DataService.save(player)
+	end
+	if not saved then
+		warn(`[brainrot-td] giro de {player.Name} não foi salvo agora; sai no próximo autosave`)
+	end
+	local profile = DataService.get(player)
+	spinning[player] = nil
+	result:FireClient(player, {
+		ok = true,
+		results = outcome,
+		pity = if profile then profile.pity else 0,
+	})
+end
+
+local function handleTeam(player: Player, ids: any)
+	local now = os.clock()
+	if lastTeam[player] and now - lastTeam[player] < 0.5 then
+		return
+	end
+	lastTeam[player] = now
+	if type(ids) ~= "table" then
+		warn(`[brainrot-td] RequestSetTeam inválido de {player.Name}`)
+		return
+	end
+	local copy: { any } = {}
+	for i = 1, GachaConfig.MaxTeam + 1 do
+		copy[i] = ids[i]
+	end
+	local ok = false
+	DataService.update(player, function(profile: any)
+		ok = Team.set(profile, copy)
+	end)
+	if ok then
+		DataService.save(player)
+		notify(player, Strings.TeamSaved)
+	else
+		notify(player, Strings.TeamInvalid)
+	end
+end
+
+function GachaService.start()
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local spinRemote = remotes:WaitForChild("RequestSpin") :: RemoteEvent
+	local resultRemote = remotes:WaitForChild("SpinResult") :: RemoteEvent
+	local teamRemote = remotes:WaitForChild("RequestSetTeam") :: RemoteEvent
+	spinRemote.OnServerEvent:Connect(function(player: Player, quantity: any)
+		handleSpin(player, quantity, resultRemote)
+	end)
+	teamRemote.OnServerEvent:Connect(handleTeam)
+	Players.PlayerRemoving:Connect(function(player)
+		lastSpin[player] = nil
+		lastTeam[player] = nil
+		spinning[player] = nil
+	end)
+
+	local lobby = workspace:WaitForChild("Lobby")
+	local trigger = lobby:WaitForChild("GachaArea"):WaitForChild("MachineTrigger")
+	if trigger:FindFirstChild("GachaPrompt") == nil then
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "GachaPrompt"
+		prompt.ActionText = Strings.OpenMachine
+		prompt.ObjectText = Strings.GachaTitle
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 12
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = trigger
+	end
+end
+
+return GachaService

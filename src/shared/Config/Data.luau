@@ -9,7 +9,7 @@ local Data = {
 	SaveRetries = 4,
 	ReleaseRetries = 8,
 	CloseTimeout = 25,
-	StarterBrainrot = "Tralala",
+	StarterBrainrot = "Tralelito",
 	StarterStage = "1-1",
 }
 

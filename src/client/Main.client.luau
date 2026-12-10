@@ -16,6 +16,8 @@ if mode == "match" then
 else
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("CapsuleController")).start()
 	StoryMenu.start()
+	require(script.Parent:WaitForChild("Lobby"):WaitForChild("GachaMenu")).start()
+	require(script.Parent:WaitForChild("Lobby"):WaitForChild("TeamMenu")).start()
 end
 
 print(`[brainrot-td] cliente iniciado (modo {mode})`)

@@ -38,6 +38,7 @@ local TeleportHelper = require(script.Parent:WaitForChild("Lobby"):WaitForChild(
 
 if mode == "lobby" then
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("CapsuleService")).start()
+	require(script.Parent:WaitForChild("Lobby"):WaitForChild("GachaService")).start()
 else
 	local config: { mapId: string, stage: number }? = nil
 

@@ -1,11 +1,12 @@
 --!strict
 -- Máquina de estados da partida (pura). Avança por Match.step(dt).
+local Brainrots = require("./Brainrots")
 local Combat = require("./Combat")
 local Economy = require("./Economy")
 local Enemies = require("./Config/Enemies")
 local Path = require("./Path")
 local Targeting = require("./Targeting")
-local Towers = require("./Config/Towers")
+
 local Waves = require("./Waves")
 local WavesConfig = require("./Config/Waves")
 
@@ -21,6 +22,7 @@ export type EnemyState = {
 export type TowerState = {
 	slotId: number,
 	towerId: string,
+	level: number,
 	owner: number,
 	cooldown: number,
 	pos: Path.Vec,
@@ -81,28 +83,36 @@ function Match.canPlace(m: State, playerId: number, slotId: any, towerId: any): 
 	if type(slotId) ~= "number" or m.slots[slotId] == nil then
 		return false, "slot-inexistente"
 	end
-	if type(towerId) ~= "string" or Towers[towerId] == nil then
+	if type(towerId) ~= "string" or Brainrots.get(towerId) == nil then
 		return false, "torre-desconhecida"
 	end
 	if m.towers[slotId] ~= nil then
 		return false, "slot-ocupado"
 	end
-	if not Economy.canAfford(m.coins[playerId] or 0, Towers[towerId].cost) then
+	if not Economy.canAfford(m.coins[playerId] or 0, (Brainrots.get(towerId) :: any).cost) then
 		return false, "sem-moedas"
 	end
 	return true, nil
 end
 
-function Match.place(m: State, playerId: number, slotId: any, towerId: any): (boolean, string?)
+-- level opcional (padrão 1): vem do perfil, validado pelo servidor.
+function Match.place(
+	m: State,
+	playerId: number,
+	slotId: any,
+	towerId: any,
+	level: number?
+): (boolean, string?)
 	local ok, reason = Match.canPlace(m, playerId, slotId, towerId)
 	if not ok then
 		return false, reason
 	end
-	local def = Towers[towerId]
+	local def = Brainrots.get(towerId) :: any
 	m.coins[playerId] = (Economy.spend(m.coins[playerId], def.cost))
 	m.towers[slotId] = {
 		slotId = slotId,
 		towerId = towerId,
+		level = level or 1,
 		owner = playerId,
 		cooldown = 0,
 		pos = m.slots[slotId],
@@ -175,7 +185,7 @@ function Match.step(m: State, dt: number): { Event }
 		if t.cooldown <= 0 then
 			local target = Targeting.pick(t, m.enemies)
 			if target then
-				local def = Towers[t.towerId]
+				local def = Brainrots.stats(t.towerId, t.level) :: Brainrots.Stats
 				t.cooldown = def.cooldown
 				local newHealth, died = Combat.applyDamage(target.health, def.damage)
 				target.health = newHealth

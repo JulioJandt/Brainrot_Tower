@@ -1,6 +1,8 @@
 --!strict
 -- Esquema, padrão, migração e diamantes do perfil do jogador (puro).
+local BrainrotsConfig = require("./Config/Brainrots")
 local DataConfig = require("./Config/Data")
+local GachaConfig = require("./Config/Gacha")
 
 export type Brainrot = { id: string, level: number }
 export type Profile = {
@@ -63,7 +65,55 @@ function Profile.migrate(data: any): Profile
 		end
 	end
 	data.version = Profile.VERSION
+	Profile.fixBrainrots(data)
 	return data :: Profile
+end
+
+-- Ids que não existem em Config/Brainrots (ex.: torres antigas) viram o inicial; une repetidos.
+function Profile.fixBrainrots(data: any)
+	local starter = DataConfig.StarterBrainrot
+	local byId: { [string]: any } = {}
+	local fixed: { Brainrot } = {}
+	for _, b in data.brainrots do
+		local id: any = if type(b) == "table" then b.id else nil
+		local level: number = if type(b) == "table" and type(b.level) == "number"
+			then math.floor(b.level)
+			else 1
+		level = math.clamp(level, 1, GachaConfig.MaxLevel)
+		if type(id) ~= "string" or BrainrotsConfig[id] == nil then
+			id = starter
+		end
+		local existing = byId[id]
+		if existing then
+			existing.level = math.max(existing.level, level)
+		else
+			local entry = { id = id, level = level }
+			byId[id] = entry
+			table.insert(fixed, entry)
+		end
+	end
+	if #fixed == 0 then
+		local entry = { id = starter, level = 1 }
+		byId[starter] = entry
+		table.insert(fixed, entry)
+	end
+	data.brainrots = fixed
+	local team: { string } = {}
+	local inTeam: { [string]: boolean } = {}
+	local oldTeam: any = data.team
+	for _, id: any in oldTeam do
+		if type(id) == "string" and BrainrotsConfig[id] == nil then
+			id = starter -- id antigo
+		end
+		if type(id) == "string" and byId[id] ~= nil and not inTeam[id] and #team < GachaConfig.MaxTeam then
+			inTeam[id] = true
+			table.insert(team, id)
+		end
+	end
+	if #team == 0 then
+		table.insert(team, fixed[1].id)
+	end
+	data.team = team
 end
 
 local function validAmount(n: any): boolean

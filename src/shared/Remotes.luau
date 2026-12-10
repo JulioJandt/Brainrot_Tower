@@ -12,6 +12,9 @@ local Remotes = {
 		"Notify",
 		"MatchEnded",
 		"RequestProfileSync",
+		"RequestSpin",
+		"SpinResult",
+		"RequestSetTeam",
 	} :: { string },
 	Functions = {} :: { string },
 }
