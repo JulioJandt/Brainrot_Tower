@@ -19,4 +19,7 @@ for _, name in Remotes.Functions do
 end
 folder.Parent = ReplicatedStorage
 
+require(script.Parent:WaitForChild("MatchService")).start()
+require(script.Parent:WaitForChild("PlacementService")).start()
+
 print("[brainrot-td] servidor iniciado")

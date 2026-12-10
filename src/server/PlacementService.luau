@@ -1,0 +1,39 @@
+--!strict
+-- Valida RequestPlaceTower (tipos + rate limit) e delega a regra ao MatchService/Match.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local MatchService = require(script.Parent:WaitForChild("MatchService")) :: any
+
+local MAX_PER_SECOND = 5
+
+local PlacementService = {}
+
+function PlacementService.start()
+	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("RequestPlaceTower") :: RemoteEvent
+	local history: { [Player]: { number } } = {}
+
+	remote.OnServerEvent:Connect(function(player: Player, slotId: any, towerId: any)
+		local now = os.clock()
+		local list = history[player] or {}
+		history[player] = list
+		for i = #list, 1, -1 do
+			if now - list[i] > 1 then
+				table.remove(list, i)
+			end
+		end
+		if #list >= MAX_PER_SECOND then
+			return
+		end
+		table.insert(list, now)
+		if type(slotId) ~= "number" or type(towerId) ~= "string" then
+			warn(`[brainrot-td] RequestPlaceTower com tipos inválidos de {player.Name}`)
+			return
+		end
+		MatchService.place(player, slotId, towerId)
+	end)
+	game:GetService("Players").PlayerRemoving:Connect(function(player)
+		history[player] = nil
+	end)
+end
+
+return PlacementService

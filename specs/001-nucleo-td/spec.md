@@ -1,6 +1,6 @@
 # 001 — Núcleo do tower defense
 
-Status: em-andamento
+Status: concluída
 Constituição relevante: §1, §2, §6
 
 ## Objetivo
@@ -35,12 +35,12 @@ colocar brainrots-torre em espaços fixos; se 10 ondas forem vencidas, vitória;
 - Testes: `tests/{Waves,Path,Targeting,Economy,Combat,Match,Placement}.spec.luau`
 
 ## Tarefas
-- [ ] T-1 Config de torres, inimigos e 10 ondas (valores iniciais simples)
-- [ ] T-2 `Path` + `Waves`
-- [ ] T-3 `Targeting` + `Combat` + `Economy`
-- [ ] T-4 `Match` (estado, step, vitória/derrota, validação de colocação pura)
-- [ ] T-5 `MatchService` + `PlacementService` + Remote com validação e rate limit
-- [ ] T-6 `PlacementController` (clique em slot → pedido)
+- [x] T-1 Config de torres, inimigos e 10 ondas (valores iniciais simples)
+- [x] T-2 `Path` + `Waves`
+- [x] T-3 `Targeting` + `Combat` + `Economy`
+- [x] T-4 `Match` (estado, step, vitória/derrota, validação de colocação pura)
+- [x] T-5 `MatchService` + `PlacementService` + Remote com validação e rate limit
+- [x] T-6 `PlacementController` (clique em slot → pedido)
 
 ## Fora de escopo
 UI completa (002), salvamento (003), upgrades/venda (002), monetização (005+), arte final, sons.
