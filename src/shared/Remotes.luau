@@ -3,7 +3,7 @@
 -- Adicione novos remotes só via spec (constituição §1, §2).
 
 local Remotes = {
-	Events = { "RequestPlaceTower" } :: { string },
+	Events = { "RequestPlaceTower", "ProfileSync" } :: { string },
 	Functions = {} :: { string },
 }
 

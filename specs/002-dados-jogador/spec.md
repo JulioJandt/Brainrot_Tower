@@ -1,6 +1,6 @@
 # 002 — Dados do jogador
 
-Status: em-andamento
+Status: concluída
 Constituição relevante: §1, §2, §3, §6
 
 ## Objetivo
@@ -16,7 +16,7 @@ O progresso da criança (diamantes, brainrots, time, fases, missões, garantia d
 
 ## Design
 - Puros (shared): `Profile` (esquema, padrão, migração, operações de diamantes), `SessionLock` (regras da trava, tempo injetado).
-- Config: `Config/Data.luau` (LockTimeout = 1800 s, AutoSave = 120 s, nome do DataStore, brainrot inicial).
+- Config: `Config/Data.luau` (LockTimeout = 600 s, AutoSave = 120 s, nome do DataStore, brainrot inicial).
 - Server (comum aos 2 places): `src/server/Common/DataService.luau`.
   - Chave `User_<UserId>` e `userIds` em `SetAsync`/`UpdateAsync` (permite apagar os dados a pedido do jogador, RTBF).
   - `UpdateAsync` com a trava dentro do registro, `pcall` + retry com backoff.
@@ -30,10 +30,10 @@ O progresso da criança (diamantes, brainrots, time, fases, missões, garantia d
 - Testes: `tests/{Profile,SessionLock}.spec.luau`
 
 ## Tarefas
-- [ ] T-1 Config/Data + Profile (padrão, migração, diamantes)
-- [ ] T-2 SessionLock
-- [ ] T-3 DataService (carregar, trava, salvar, autosave, fallback em memória)
-- [ ] T-4 ProfileSync para o cliente
+- [x] T-1 Config/Data + Profile (padrão, migração, diamantes)
+- [x] T-2 SessionLock
+- [x] T-3 DataService (carregar, trava, salvar, autosave, fallback em memória)
+- [x] T-4 ProfileSync para o cliente
 
 ## Fora de escopo
 Compras com Robux, ranking, UI (as specs seguintes mostram os dados).
