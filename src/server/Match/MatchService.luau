@@ -11,6 +11,10 @@ local Profile = require(Shared:WaitForChild("Profile")) :: any
 local Progress = require(Shared:WaitForChild("Progress")) :: any
 local Stars = require(Shared:WaitForChild("Stars")) :: any
 local Stages = require(Shared:WaitForChild("Stages")) :: any
+local Missions = require(Shared:WaitForChild("Missions")) :: any
+local Daily = require(Shared:WaitForChild("Daily")) :: any
+local MatchRequest = require(Shared:WaitForChild("MatchRequest")) :: any
+local StagesConfig = require(Shared:WaitForChild("Config"):WaitForChild("Stages")) :: any
 local DataService = require(script.Parent.Parent:WaitForChild("Common"):WaitForChild("DataService")) :: any
 
 local COLORS: { [string]: Color3 } = {
@@ -31,6 +35,8 @@ local MatchService = {}
 local state: any = nil
 local models: { [number]: BasePart } = {}
 local container: Folder
+local kills: { [number]: number } = {} -- por UserId
+local placed: { [number]: number } = {}
 
 local function toVec(p: Vector3)
 	return { x = p.X, y = p.Y, z = p.Z }
@@ -102,16 +108,31 @@ local function finish(result: string, mapId: string, stage: number)
 	for _, player in Players:GetPlayers() do
 		task.spawn(function()
 			local diamonds = 0
-			if result == "vitoria" then
-				DataService.update(player, function(profile: any)
+			local victory = result == "vitoria"
+			DataService.update(player, function(profile: any)
+				if victory then
 					diamonds = Progress.complete(profile, mapId, stage, stars)
 					Profile.addDiamonds(profile, diamonds)
-				end)
-				if not DataService.save(player) then
-					warn(
-						`[brainrot-td] recompensa de {player.Name} não foi salva agora; sai no próximo autosave`
-					)
 				end
+				-- missões (spec 006); o servidor da partida é a fonte dos eventos
+				Daily.ensure(profile, os.time(), player.UserId)
+				local map = StagesConfig.Maps[mapId]
+				Missions.onEvent(profile, "defeat_enemies", kills[player.UserId] or 0)
+				Missions.onEvent(profile, "place_towers", placed[player.UserId] or 0)
+				if victory then
+					Missions.onEvent(profile, "win", 1)
+					if map then
+						Missions.onEvent(profile, "winStage", 1, MatchRequest.stageKey(map.world, stage))
+					end
+					if stars == 3 then
+						Missions.onEvent(profile, "stars3", 1)
+					end
+				end
+			end)
+			if not DataService.save(player) then
+				warn(
+					`[brainrot-td] recompensa de {player.Name} não foi salva agora; sai no próximo autosave`
+				)
 			end
 			remote:FireClient(
 				player,
@@ -140,6 +161,7 @@ function MatchService.place(
 		warn(`[brainrot-td] colocação recusada ({player.Name}, slot {slotId}, {towerId}): {reason}`)
 	end
 	if ok then
+		placed[player.UserId] = (placed[player.UserId] or 0) + 1
 		local pos = state.slots[slotId]
 		makePart(towerId, towerColor(towerId), Vector3.new(3, 5, 3), Vector3.new(pos.x, pos.y + 2.5, pos.z))
 	end
@@ -157,6 +179,9 @@ local function handleEvent(ev: any)
 			Vector3.new(p.x, p.y + 1.5, p.z)
 		)
 	elseif ev.kind == "kill" or ev.kind == "leak" then
+		if ev.kind == "kill" and type(ev.owner) == "number" then
+			kills[ev.owner] = (kills[ev.owner] or 0) + 1
+		end
 		local m = models[ev.enemy.uid]
 		if m then
 			m:Destroy()

@@ -15,6 +15,8 @@ local Remotes = {
 		"RequestSpin",
 		"SpinResult",
 		"RequestSetTeam",
+		"RequestClaimMission",
+		"OpenMissions",
 	} :: { string },
 	Functions = {} :: { string },
 }

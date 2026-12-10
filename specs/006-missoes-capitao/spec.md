@@ -1,6 +1,6 @@
 # 006 — Missões e Capitão Bigorna
 
-Status: em-andamento
+Status: concluída
 Constituição relevante: §1, §2, §5
 
 ## Objetivo
@@ -34,6 +34,7 @@ O Capitão Bigorna guia a criança com a Trilha do Iniciante e dá 3 missões di
   - `talk`: o Capitão;
   - `spin` e `setTeam`: o GachaService;
   - `win`, `winStage`, `stars3`, `defeat_enemies` e `place_towers`: o servidor da partida (004), que atualiza o perfil no fim.
+  - `defeat_enemies` e `place_towers` contam também na derrota (bom para crianças).
 - Config: `Config/Missions.luau`, com a trilha, o pool de diárias (com valores) e as recompensas. As diárias valem de 20 a 40 💎 cada.
 - Remotes: `RequestClaimMission(id)` (rate limit de 2/s). Para falar com o Capitão, o servidor usa `ProximityPrompt.Triggered`, sem Remote, e manda `OpenMissions` ao cliente.
 - Cliente Lobby: `MissionsMenu`, `CaptainController` (falas, "!", animação) e `TutorialArrow`.
@@ -43,15 +44,15 @@ O Capitão Bigorna guia a criança com a Trilha do Iniciante e dá 3 missões di
   - `src/shared/{Missions,Daily}.luau`, `src/shared/Config/Missions.luau`;
   - `src/server/Lobby/MissionService.luau`;
   - `src/client/Lobby/{MissionsMenu,CaptainController,TutorialArrow}.luau`.
-- Alterar: `src/shared/{Remotes,Strings,Profile}.luau`, `src/server/Lobby/{Main.server,GachaService}.luau`, `src/server/Match/MatchService.luau`.
+- Alterar: `src/shared/{Remotes,Strings}.luau`, `src/server/Main.server.luau`, `src/server/Lobby/GachaService.luau`, `src/server/Match/MatchService.luau`.
 - Testes: `tests/{Missions,Daily}.spec.luau`
 
 ## Tarefas
-- [ ] T-1 Config/Missions + Missions (eventos, claim, hasClaimable)
-- [ ] T-2 Daily (renovação UTC)
-- [ ] T-3 MissionService + ligar eventos no Gacha e na Partida
-- [ ] T-4 MissionsMenu + CaptainController
-- [ ] T-5 TutorialArrow
+- [x] T-1 Config/Missions + Missions (eventos, claim, hasClaimable)
+- [x] T-2 Daily (renovação UTC)
+- [x] T-3 MissionService + ligar eventos no Gacha e na Partida
+- [x] T-4 MissionsMenu + CaptainController
+- [x] T-5 TutorialArrow
 
 ## Fora de escopo
 Missões semanais, passe de temporada, recompensas pagas.

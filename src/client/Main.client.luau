@@ -18,6 +18,9 @@ else
 	StoryMenu.start()
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("GachaMenu")).start()
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("TeamMenu")).start()
+	require(script.Parent:WaitForChild("Lobby"):WaitForChild("MissionsMenu")).start()
+	require(script.Parent:WaitForChild("Lobby"):WaitForChild("CaptainController")).start()
+	require(script.Parent:WaitForChild("Lobby"):WaitForChild("TutorialArrow")).start()
 end
 
 print(`[brainrot-td] cliente iniciado (modo {mode})`)

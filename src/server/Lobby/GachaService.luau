@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Gacha = require(Shared:WaitForChild("Gacha")) :: any
 local Team = require(Shared:WaitForChild("Team")) :: any
+local Missions = require(Shared:WaitForChild("Missions")) :: any
 local GachaConfig = require(Shared:WaitForChild("Config"):WaitForChild("Gacha")) :: any
 local Strings = require(Shared:WaitForChild("Strings")) :: any
 local DataService = require(script.Parent.Parent:WaitForChild("Common"):WaitForChild("DataService")) :: any
@@ -40,6 +41,9 @@ local function handleSpin(player: Player, quantity: any, result: RemoteEvent)
 	local ok, outcome = false, nil :: any
 	local applied = DataService.update(player, function(profile: any)
 		ok, outcome = Gacha.spin(profile, quantity, rng)
+		if ok then
+			Missions.onEvent(profile, "spin", quantity)
+		end
 	end)
 	if not applied then
 		spinning[player] = nil
@@ -89,6 +93,9 @@ local function handleTeam(player: Player, ids: any)
 	local ok = false
 	DataService.update(player, function(profile: any)
 		ok = Team.set(profile, copy)
+		if ok then
+			Missions.onEvent(profile, "setTeam", 1)
+		end
 	end)
 	if ok then
 		DataService.save(player)
