@@ -7,6 +7,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Gacha = require(Shared:WaitForChild("Gacha")) :: any
 local Team = require(Shared:WaitForChild("Team")) :: any
 local Missions = require(Shared:WaitForChild("Missions")) :: any
+local AutoSpin = require(Shared:WaitForChild("AutoSpin")) :: any
+local ProductsConfig = require(Shared:WaitForChild("Config"):WaitForChild("Products")) :: any
 local GachaConfig = require(Shared:WaitForChild("Config"):WaitForChild("Gacha")) :: any
 local Strings = require(Shared:WaitForChild("Strings")) :: any
 local DataService = require(script.Parent.Parent:WaitForChild("Common"):WaitForChild("DataService")) :: any
@@ -16,6 +18,8 @@ local GachaService = {}
 local lastSpin: { [Player]: number } = {}
 local lastTeam: { [Player]: number } = {}
 local spinning: { [Player]: boolean } = {}
+local lastAuto: { [Player]: number } = {}
+local autoState: { [Player]: { stop: boolean, lastResults: { any }? } } = {}
 
 local function notify(player: Player, text: string)
 	local remote = ReplicatedStorage.Remotes:FindFirstChild("Notify")
@@ -24,7 +28,7 @@ local function notify(player: Player, text: string)
 	end
 end
 
--- Gancho da spec 007: perfil.passes ("pular animação", "giro automático") é lido pelo cliente via sync.
+-- Passes ficam em atributos do jogador (ShopService); o servidor confere antes de aceitar AUTO.
 local function handleSpin(player: Player, quantity: any, result: RemoteEvent)
 	local now = os.clock()
 	if spinning[player] or (lastSpin[player] and now - lastSpin[player] < GachaConfig.SpinCooldown) then
@@ -34,6 +38,12 @@ local function handleSpin(player: Player, quantity: any, result: RemoteEvent)
 	if type(quantity) ~= "number" or GachaConfig.SpinPrices[quantity] == nil then
 		warn(`[brainrot-td] RequestSpin inválido de {player.Name}`)
 		return
+	end
+	if
+		autoState[player]
+		and (quantity ~= ProductsConfig.AutoSpinQuantity or player:GetAttribute("Pass_autoSpin") ~= true)
+	then
+		autoState[player] = nil
 	end
 	spinning[player] = true
 	lastSpin[player] = now
@@ -51,6 +61,7 @@ local function handleSpin(player: Player, quantity: any, result: RemoteEvent)
 	end
 	if not ok then
 		spinning[player] = nil
+		autoState[player] = nil
 		result:FireClient(player, { ok = false, reason = outcome })
 		return
 	end
@@ -69,10 +80,22 @@ local function handleSpin(player: Player, quantity: any, result: RemoteEvent)
 	end
 	local profile = DataService.get(player)
 	spinning[player] = nil
+	local auto = autoState[player]
+	local autoContinue = false
+	local autoReason: string? = nil
+	if auto then
+		auto.lastResults = outcome
+		autoContinue, autoReason = AutoSpin.next(auto, profile)
+		if not autoContinue then
+			autoState[player] = nil
+		end
+	end
 	result:FireClient(player, {
 		ok = true,
 		results = outcome,
 		pity = if profile then profile.pity else 0,
+		auto = autoContinue,
+		autoStop = autoReason,
 	})
 end
 
@@ -114,9 +137,27 @@ function GachaService.start()
 		handleSpin(player, quantity, resultRemote)
 	end)
 	teamRemote.OnServerEvent:Connect(handleTeam)
+	local autoRemote = remotes:WaitForChild("ToggleAutoSpin") :: RemoteEvent
+	autoRemote.OnServerEvent:Connect(function(player: Player, on: any)
+		local now = os.clock()
+		if lastAuto[player] and now - lastAuto[player] < 1 then
+			return
+		end
+		lastAuto[player] = now
+		if on == true and player:GetAttribute("Pass_autoSpin") == true then
+			autoState[player] = { stop = false }
+		else
+			autoState[player] = nil
+			if on == true then
+				notify(player, Strings.AutoNeedPass)
+			end
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		lastSpin[player] = nil
 		lastTeam[player] = nil
+		autoState[player] = nil
+		lastAuto[player] = nil
 		spinning[player] = nil
 	end)
 

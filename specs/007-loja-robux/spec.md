@@ -1,6 +1,6 @@
 # 007 — Loja: diamantes por Robux + gamepasses de giro
 
-Status: em-andamento
+Status: concluída
 Constituição relevante: §2, §3, §4
 
 ## Objetivo
@@ -46,10 +46,10 @@ A loja vende pacotes de diamantes e dois gamepasses: pular a animação do giro 
 - Testes: `tests/{Receipts,Shop,AutoSpin}.spec.luau`
 
 ## Tarefas
-- [ ] T-1 Config/Products + Receipts (idempotente)
-- [ ] T-2 Shop (política) + AutoSpin
-- [ ] T-3 ShopService (ProcessReceipt, posse de passes, política)
-- [ ] T-4 ShopMenu + botão AUTO + pular animação
+- [x] T-1 Config/Products + Receipts (idempotente)
+- [x] T-2 Shop (política) + AutoSpin
+- [x] T-3 ShopService (ProcessReceipt, posse de passes, política)
+- [x] T-4 ShopMenu + botão AUTO + pular animação
 
 ## Humano
 - Ligar as permissões do MCP (o Claude informa quais).

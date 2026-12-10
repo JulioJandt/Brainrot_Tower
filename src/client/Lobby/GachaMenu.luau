@@ -59,6 +59,7 @@ function GachaMenu.start()
 	local requestSpin = remotes:WaitForChild("RequestSpin") :: RemoteEvent
 	local spinResult = remotes:WaitForChild("SpinResult") :: RemoteEvent
 	local profileSync = remotes:WaitForChild("ProfileSync") :: RemoteEvent
+	local toggleAuto = remotes:WaitForChild("ToggleAutoSpin") :: RemoteEvent
 	local profile: any = { pity = 0, diamonds = 0, passes = {} }
 
 	local gui = Instance.new("ScreenGui")
@@ -125,6 +126,20 @@ function GachaMenu.start()
 		UDim2.fromOffset(340, 390),
 		Color3.fromRGB(60, 120, 200)
 	)
+	local autoBtn = newButton(
+		frame,
+		Strings.AutoOff,
+		UDim2.fromOffset(360, 44),
+		UDim2.fromOffset(340, 64),
+		Color3.fromRGB(200, 120, 40)
+	)
+	local autoOn = false
+	local function refreshAuto()
+		autoBtn.Visible = player:GetAttribute("Pass_autoSpin") == true
+		autoBtn.Text = if autoOn then Strings.AutoOn else Strings.AutoOff
+	end
+	player:GetAttributeChangedSignal("Pass_autoSpin"):Connect(refreshAuto)
+	refreshAuto()
 	-- cabe na janela: ajusta altura
 	frame.Size = UDim2.fromOffset(720, 480)
 
@@ -172,7 +187,8 @@ function GachaMenu.start()
 		end
 	end)
 	local function finishSpin()
-		finishSpin()
+		busy = false
+		revealing = false
 		player:SetAttribute("SpinPending", false)
 		if held then
 			profile = held
@@ -263,6 +279,8 @@ function GachaMenu.start()
 		task.wait(if fast then 0.4 else if special then 2.5 else 1.2)
 	end
 
+	local request: (number) -> () = function(_quantity: number) end
+
 	spinResult.OnClientEvent:Connect(function(data)
 		if type(data) ~= "table" then
 			return
@@ -273,10 +291,12 @@ function GachaMenu.start()
 				elseif data.reason == "ocupado" then Strings.SpinBusy
 				else Strings.SpinBusy
 			game:GetService("StarterGui"):SetCore("SendNotification", { Title = "Brainrot TD", Text = text })
+			autoOn = false
+			refreshAuto()
 			finishSpin()
 			return
 		end
-		local fast = type(profile.passes) == "table" and profile.passes.skipAnimation == true
+		local fast = player:GetAttribute("Pass_skipAnimation") == true
 		revealing = true
 		for _, r in data.results do
 			reveal(r, fast)
@@ -284,9 +304,22 @@ function GachaMenu.start()
 		card.Visible = false
 		rainbowToken += 1
 		finishSpin()
+		if autoOn then
+			if data.auto == true then
+				task.wait(0.5)
+				if autoOn then
+					request(10)
+				end
+			else
+				autoOn = false
+				refreshAuto()
+				game:GetService("StarterGui")
+					:SetCore("SendNotification", { Title = "Brainrot TD", Text = Strings.AutoStopped })
+			end
+		end
 	end)
 
-	local function request(quantity: number)
+	request = function(quantity: number)
 		if busy then
 			return
 		end
@@ -299,13 +332,38 @@ function GachaMenu.start()
 			end
 		end)
 	end
+	local function manual(quantity: number)
+		if autoOn then
+			autoOn = false
+			refreshAuto()
+			toggleAuto:FireServer(false)
+		end
+		request(quantity)
+	end
 	spin1.Activated:Connect(function()
-		request(1)
+		manual(1)
 	end)
 	spin10.Activated:Connect(function()
-		request(10)
+		manual(10)
+	end)
+	autoBtn.Activated:Connect(function()
+		if autoOn then
+			autoOn = false
+			refreshAuto()
+			toggleAuto:FireServer(false)
+		elseif not busy then
+			autoOn = true
+			refreshAuto()
+			toggleAuto:FireServer(true)
+			request(10)
+		end
 	end)
 	closeBtn.Activated:Connect(function()
+		if autoOn then
+			autoOn = false
+			refreshAuto()
+			toggleAuto:FireServer(false)
+		end
 		gui.Enabled = false
 	end)
 

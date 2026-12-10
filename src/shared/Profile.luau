@@ -14,6 +14,7 @@ export type Profile = {
 	stars: { [string]: number },
 	missions: { [string]: any },
 	pity: number,
+	purchases: { string },
 }
 
 local Profile = {}
@@ -30,6 +31,7 @@ function Profile.new(): Profile
 		stars = {},
 		missions = {},
 		pity = 0,
+		purchases = {},
 	}
 end
 
@@ -57,6 +59,7 @@ function Profile.migrate(data: any): Profile
 		stages = isTable,
 		stars = isTable,
 		missions = isTable,
+		purchases = isTable,
 	}
 	for key, value in default :: any do
 		local check = checks[key]

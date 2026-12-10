@@ -40,6 +40,7 @@ if mode == "lobby" then
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("CapsuleService")).start()
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("GachaService")).start()
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("MissionService")).start()
+	require(script.Parent:WaitForChild("Lobby"):WaitForChild("ShopService")).start()
 else
 	local config: { mapId: string, stage: number }? = nil
 
