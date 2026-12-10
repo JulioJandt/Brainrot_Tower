@@ -1,6 +1,6 @@
 # 007 — Loja: diamantes por Robux + gamepasses de giro
 
-Status: aprovada
+Status: em-andamento
 Constituição relevante: §2, §3, §4
 
 ## Objetivo
