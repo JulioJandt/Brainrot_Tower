@@ -22,6 +22,11 @@ O código procura estes nomes. Se mudar no Studio, atualize aqui.
     - peças: `Head`, `AnvilHelmet`, `Cape`, `Mustache`, `HammerHandle`, `HammerHead`
   - paredes, `Roof`, `Sign`
 
+- `Decor/`: só enfeites, que o código não usa.
+  - palmeiras, nuvens, caminhos, flores, anel do portal, enfeites da máquina, toldo e bigorna da casa;
+  - pilares e balões da praça, lago com ponte, cogumelos, bancos e barco.
+- Iluminação: Atmosphere, ColorCorrection e Bloom no Lighting. O Baseplate virou mar (Glass azul).
+
 ## Partida
 - Fonte do mapa: `Workspace.Map` (001; fallback se `ServerStorage.Maps.<mapId>` não existir)
   - `Waypoints/1..n`

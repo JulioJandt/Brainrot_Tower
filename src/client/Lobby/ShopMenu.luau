@@ -53,12 +53,26 @@ function ShopMenu.start()
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "ShopMenu"
+	gui.DisplayOrder = 5
 	gui.ResetOnSpawn = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local openBtn = newButton(gui, Strings.ShopButton, UDim2.fromOffset(72, 56), Color3.fromRGB(230, 150, 40))
-	openBtn.AnchorPoint = Vector2.new(0, 1)
-	openBtn.Position = UDim2.new(0, 208, 1, -16)
+	local column = player:WaitForChild("PlayerGui"):WaitForChild("LobbyHud"):WaitForChild("Column") :: Frame
+	local openBtn =
+		newButton(column, Strings.ShopButton, UDim2.new(1, 0, 0, 56), Color3.fromRGB(230, 150, 40))
+	openBtn.LayoutOrder = 3
+	openBtn.Font = Enum.Font.FredokaOne
+	local function fitButton()
+		if column:GetAttribute("Small") == true then
+			openBtn.Text = Strings.ShopButton
+			openBtn.Size = UDim2.fromOffset(56, 44)
+		else
+			openBtn.Text = Strings.ShopButtonWide
+			openBtn.Size = UDim2.new(1, 0, 0, 56)
+		end
+	end
+	column:GetAttributeChangedSignal("Small"):Connect(fitButton)
+	fitButton()
 
 	local frame = Instance.new("Frame")
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)

@@ -63,6 +63,7 @@ function MissionsMenu.start()
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "MissionsMenu"
+	gui.DisplayOrder = 5
 	gui.ResetOnSpawn = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 

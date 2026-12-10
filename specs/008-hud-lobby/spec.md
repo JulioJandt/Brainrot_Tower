@@ -1,6 +1,6 @@
 # 008 — HUD do lobby: diamantes, Meu Time e objetivo
 
-Status: em-andamento
+Status: concluída
 Constituição relevante: §1, §2
 
 ## Objetivo
@@ -35,8 +35,8 @@ No lobby, a criança sempre vê quantos diamantes tem, quem está no seu time e 
 - Testes: `tests/LobbyHud.spec.luau`
 
 ## Tarefas
-- [ ] T-1 LobbyHud.view (puro)
-- [ ] T-2 HUD do cliente: topo, painel do time e coluna de botões
+- [x] T-1 LobbyHud.view (puro)
+- [x] T-2 HUD do cliente: topo, painel do time e coluna de botões
 
 ## Fora de escopo
 Visual 3D do lobby (feito no Studio via MCP), avatares 3D dos brainrots no painel.

@@ -14,6 +14,7 @@ if mode == "match" then
 	require(match:WaitForChild("Hud")).start()
 	require(match:WaitForChild("TowerBar")).start()
 else
+	require(script.Parent:WaitForChild("Lobby"):WaitForChild("LobbyHud")).start()
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("CapsuleController")).start()
 	StoryMenu.start()
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("GachaMenu")).start()

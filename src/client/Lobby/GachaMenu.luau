@@ -64,6 +64,7 @@ function GachaMenu.start()
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "GachaMenu"
+	gui.DisplayOrder = 5
 	gui.ResetOnSpawn = false
 	gui.Enabled = false
 	gui.Parent = player:WaitForChild("PlayerGui")

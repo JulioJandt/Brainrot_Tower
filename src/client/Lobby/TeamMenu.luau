@@ -46,13 +46,27 @@ function TeamMenu.start()
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "TeamMenu"
+	gui.DisplayOrder = 5
 	gui.ResetOnSpawn = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
+	local hud = player:WaitForChild("PlayerGui"):WaitForChild("LobbyHud")
+	local column = hud:WaitForChild("Column") :: Frame
 	local openBtn =
-		newButton(gui, Strings.TeamButton, UDim2.fromOffset(180, 56), Color3.fromRGB(60, 120, 200))
-	openBtn.AnchorPoint = Vector2.new(0, 1)
-	openBtn.Position = UDim2.new(0, 16, 1, -16)
+		newButton(column, Strings.TeamButton, UDim2.new(1, 0, 0, 56), Color3.fromRGB(60, 120, 200))
+	openBtn.LayoutOrder = 2
+	openBtn.Font = Enum.Font.FredokaOne
+	local function fitButton()
+		if column:GetAttribute("Small") == true then
+			openBtn.Text = Strings.TeamIcon
+			openBtn.Size = UDim2.fromOffset(56, 44)
+		else
+			openBtn.Text = Strings.TeamButton
+			openBtn.Size = UDim2.new(1, 0, 0, 56)
+		end
+	end
+	column:GetAttributeChangedSignal("Small"):Connect(fitButton)
+	fitButton()
 
 	local frame = Instance.new("Frame")
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -201,8 +215,9 @@ function TeamMenu.start()
 				apply(data)
 			end
 		end
-	end);
-	(remotes:WaitForChild("RequestProfileSync") :: RemoteEvent):FireServer()
+	end)
+	local requestSync = remotes:WaitForChild("RequestProfileSync") :: RemoteEvent
+	requestSync:FireServer()
 
 	saveBtn.Activated:Connect(function()
 		if #selection >= 1 then
@@ -210,7 +225,7 @@ function TeamMenu.start()
 			dirty = false
 		end
 	end)
-	openBtn.Activated:Connect(function()
+	local function toggleOpen()
 		frame.Visible = not frame.Visible
 		if frame.Visible then
 			dirty = false
@@ -222,6 +237,13 @@ function TeamMenu.start()
 				TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 				{ Size = UDim2.fromOffset(720, 480) }
 			):Play()
+		end
+	end
+	openBtn.Activated:Connect(toggleOpen)
+	local openEvent = hud:WaitForChild("OpenTeam") :: BindableEvent
+	openEvent.Event:Connect(function()
+		if not frame.Visible then
+			toggleOpen()
 		end
 	end)
 	closeBtn.Activated:Connect(function()

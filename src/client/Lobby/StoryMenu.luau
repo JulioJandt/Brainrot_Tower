@@ -67,6 +67,7 @@ function StoryMenu.start()
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "StoryMenu"
+	gui.DisplayOrder = 5
 	gui.ResetOnSpawn = false
 	gui.Enabled = false
 	local frame = Instance.new("Frame")
