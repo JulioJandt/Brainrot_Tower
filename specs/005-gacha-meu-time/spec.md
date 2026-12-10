@@ -1,6 +1,6 @@
 # 005 — Máquina de Brainrots (gacha) e "Meu Time"
 
-Status: aprovada
+Status: em-andamento
 Constituição relevante: §1, §2, §4, §5
 
 ## Objetivo
