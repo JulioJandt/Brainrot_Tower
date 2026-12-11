@@ -16,7 +16,7 @@ Cada item vira uma spec. Público principal: crianças de 7 a 12 anos. A ordem g
 | 010 | 14+ ondas por fase, chefão na última onda, chefão do mundo na fase 5 ✅ | partidas épicas |
 | 011 | Colocar torres em qualquer lugar + lugares altos para brainrots aéreos ✅ | liberdade e estratégia |
 | 012 | Ataques temáticos por brainrot (3 níveis: tsunami, sobrevoo bombardeiro...) + animações ✅ | diversão e vontade de melhorar |
-| 013 | Modelagem 3D caprichada dos 14 brainrots (bem parecidos com o estilo dos memes; limite da §5 a confirmar) | apelo visual |
+| 013 | Modelagem 3D caprichada dos 14 brainrots (visual fiel aos memes, §5 atualizada) | apelo visual |
 | 014 | Lançamento: ícone, thumbnails, analytics de funil, badges | descoberta |
 | 015 | Gamepasses extras (2x velocidade, VIP) | mais receita |
 | 016 | Dev products extras (reviver base) | receita recorrente |
