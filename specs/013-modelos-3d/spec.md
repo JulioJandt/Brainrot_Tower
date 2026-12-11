@@ -38,7 +38,7 @@ Protótipo aprovado internamente: o Tralelito (corpo de tubarão gerado + 3 pern
 - AC-5 [lune] Nenhuma mudança de código é obrigatória. Se houver, os testes continuam verdes.
 
 ## Tarefas
-- [ ] T-1 (Claude via MCP) Gerar e montar os 14 modelos; trocar em `ServerStorage.TowerModels` (guardar os antigos em `ServerStorage.TowerModelsOld` até a aprovação)
+- [~] T-1 (Claude via MCP) Gerar e montar os 14 modelos — feitos os 6 com meme (Tralelito, Jacarelli, Chantilina, Cafezini, Tamboreli, Bananeli); faltam os 8 sem meme; trocar em `ServerStorage.TowerModels` (guardar os antigos em `ServerStorage.TowerModelsOld` até a aprovação)
 - [ ] T-2 (Claude via MCP) Capturas de cada modelo e partida de teste com todos
 - [ ] T-3 Limpar as gerações soltas no Workspace; salvar o place
 
