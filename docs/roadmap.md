@@ -15,9 +15,10 @@ Cada item vira uma spec. Público principal: crianças de 7 a 12 anos. A ordem g
 | 009 | Upgrade/venda de torres na partida, sons e efeitos ✅ | profundidade |
 | 010 | 14+ ondas por fase, chefão na última onda, chefão do mundo na fase 5 ✅ | partidas épicas |
 | 011 | Colocar torres em qualquer lugar + lugares altos para brainrots aéreos ✅ | liberdade e estratégia |
-| 012 | Lançamento: ícone, thumbnails, analytics de funil, badges | descoberta |
-| 013 | Gamepasses extras (2x velocidade, VIP) | mais receita |
-| 014 | Dev products extras (reviver base) | receita recorrente |
-| 015 | Eventos de fim de semana, códigos | retenção de longo prazo |
+| 012 | Ataques temáticos por brainrot (3 níveis: tsunami, sobrevoo bombardeiro...) + animações | diversão e vontade de melhorar |
+| 013 | Lançamento: ícone, thumbnails, analytics de funil, badges | descoberta |
+| 014 | Gamepasses extras (2x velocidade, VIP) | mais receita |
+| 015 | Dev products extras (reviver base) | receita recorrente |
+| 016 | Eventos de fim de semana, códigos | retenção de longo prazo |
 
 Métricas a acompanhar depois do lançamento (Creator Hub → Analytics): retenção D1 e D7, tempo de sessão, conversão de pagantes e ARPDAU.
