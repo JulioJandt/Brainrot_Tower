@@ -2,6 +2,8 @@
 local H = require("./harness")
 local Match = require("../src/shared/Match")
 local Stages = require("../src/shared/Stages")
+local Brainrots = require("../src/shared/Brainrots")
+local AttacksConfig = require("../src/shared/Config/Attacks")
 
 -- Mapa de teste: caminho reto ao longo de x (z = 0); chão de 200x200; sem lugares altos.
 local MAP = {
@@ -387,6 +389,267 @@ H.describe("Match fase 1-1 e 1-2 (010 AC-4)", function()
 		local m = play("praia", 2)
 		H.expect(m.status).toBe("vitoria")
 	end)
+end)
+
+-- Ataques temáticos (012). Caminho reto em x; torres ground em z = -6, aéreas em z = 6 (lugar alto).
+local ATK_PATH = { { x = 0, y = 0, z = 0 }, { x = 100, y = 0, z = 0 } }
+local ATK_MAP = {
+	bounds = { minX = -50, maxX = 150, minZ = -50, maxZ = 50 },
+	waypoints = ATK_PATH,
+	platforms = { { center = { x = 12, z = 6 }, size = { x = 8, z = 8 }, topY = 4 } },
+}
+
+-- Partida com moedas de sobra; a onda está ativa mas sem fila (inimigos são injetados pelo teste).
+local function arena(): any
+	local m = Match.new(ATK_PATH)
+	Match.addPlayer(m, 1)
+	m.coins[1] = 100000
+	m.status = "onda"
+	return m
+end
+
+-- Coloca uma torre do jogador 1 em (x, z) e sobe até `level`. Devolve o id da torre.
+local function place(m: any, towerId: string, x: number, z: number, level: number?): number
+	local id, reason = Match.placeAt(m, 1, x, z, towerId, ATK_MAP)
+	assert(id ~= nil, `colocação de {towerId} recusada: {reason}`)
+	for _ = 2, level or 1 do
+		Match.upgrade(m, 1, id)
+	end
+	return id
+end
+
+-- Inimigo injetado no caminho (pos = (x, 0, 0)); speed 0 por padrão (parado).
+local function foe(m: any, id: string, x: number, speed: number?): any
+	local e = {
+		uid = m.nextUid,
+		id = id,
+		health = 1e6,
+		distance = x,
+		speed = speed or 0,
+		pos = { x = x, y = 0, z = 0 },
+		slowUntil = 0,
+		slowFactor = 1,
+		stunUntil = 0,
+		dots = {},
+	}
+	m.nextUid += 1
+	table.insert(m.enemies, e)
+	return e
+end
+
+-- Um passo que deixa a torre atirar uma vez e depois a trava (cooldown enorme).
+local function fireOnce(m: any, dt: number)
+	Match.step(m, dt)
+	for _, t in m.towers do
+		t.cooldown = 1e9
+	end
+end
+
+local function attackEvents(events: { any }): { any }
+	local out = {}
+	for _, ev in events do
+		if ev.kind == "attack" then
+			table.insert(out, ev)
+		end
+	end
+	return out
+end
+
+H.describe("Match ataques (012 AC-3)", function()
+	H.it("AC-3 lentidão multiplica a velocidade pelo fator (Sapatino nv3 = 0.5)", function()
+		local m = arena()
+		local id = place(m, "Sapatino", 12, -6, 3)
+		local e = foe(m, "Tank", 12, 6)
+		fireOnce(m, 0.1)
+		H.expect(m.towers[id] ~= nil).toBe(true)
+		H.expect(e.slowFactor).toBe(0.5)
+		H.expect(Match.effectiveSpeed(m, e)).toBeCloseTo(3, 1e-9)
+		local before = e.distance
+		Match.step(m, 0.1)
+		H.expect(e.distance - before).toBeCloseTo(0.3, 1e-9)
+	end)
+
+	H.it("AC-3 lentidão expira quando a duração acaba", function()
+		local m = arena()
+		place(m, "Sapatino", 12, -6, 3)
+		local e = foe(m, "Tank", 12, 6)
+		fireOnce(m, 0.1)
+		Match.step(m, 3.0) -- passa dos 2.5 s do efeito
+		H.expect(Match.effectiveSpeed(m, e)).toBe(6)
+	end)
+
+	H.it("AC-3 lentidão não acumula: o efeito mais forte vale (0.4 vence 0.5 depois)", function()
+		local m = arena()
+		place(m, "Gelatino", 12, -6, 3) -- poça: fator 0.4 por 3 s
+		local e = foe(m, "Tank", 12, 6)
+		fireOnce(m, 0.1)
+		H.expect(e.slowFactor).toBe(0.4)
+		local untilBefore = e.slowUntil
+		place(m, "Sapatino", 20, -6, 3) -- pisão: fator 0.5 (mais fraco)
+		Match.step(m, 0.1)
+		H.expect(e.slowFactor).toBe(0.4)
+		H.expect(Match.effectiveSpeed(m, e)).toBeCloseTo(6 * 0.4, 1e-9)
+		H.expect(e.slowUntil >= untilBefore).toBe(true)
+	end)
+
+	H.it("AC-3 chefão recebe metade da duração de lentidão (2.5 s → 1.25 s)", function()
+		local m = arena()
+		place(m, "Sapatino", 12, -6, 3)
+		local tank = foe(m, "Tank", 10)
+		local boss = foe(m, "BossPraia", 14)
+		fireOnce(m, 0.1)
+		H.expect(tank.slowUntil - m.clock).toBeCloseTo(2.5, 1e-9)
+		H.expect(boss.slowUntil - m.clock).toBeCloseTo(1.25, 1e-9)
+	end)
+
+	H.it("AC-3 atordoamento para o inimigo durante a duração (Bananeli nv3 = 1 s)", function()
+		local m = arena()
+		place(m, "Bananeli", 12, -6, 3)
+		local e = foe(m, "Tank", 12, 6)
+		fireOnce(m, 0.1)
+		H.expect(e.stunUntil - m.clock).toBeCloseTo(1, 1e-9)
+		local d1 = e.distance
+		Match.step(m, 0.4)
+		H.expect(e.distance).toBe(d1)
+		Match.step(m, 0.4)
+		H.expect(e.distance).toBe(d1)
+		Match.step(m, 0.4) -- clock passou de stunUntil: volta a andar
+		H.expect(e.distance > d1).toBe(true)
+	end)
+
+	H.it("AC-3 atordoamento de chefão dura metade (1 s → 0.5 s)", function()
+		local m = arena()
+		place(m, "Bananeli", 12, -6, 3)
+		local boss = foe(m, "BossPraia", 12, 2.5)
+		fireOnce(m, 0.1)
+		H.expect(boss.stunUntil - m.clock).toBeCloseTo(0.5, 1e-9)
+	end)
+
+	H.it("AC-3 dano por segundo soma ao longo do tempo (Dragonelli nv3: 20/s por 3 s = 60)", function()
+		local m = arena()
+		place(m, "Dragonelli", 12, 6, 3)
+		local e = foe(m, "Tank", 12)
+		fireOnce(m, 0.1)
+		local h0 = e.health
+		Match.step(m, 0.5)
+		H.expect(e.health).toBeCloseTo(h0 - 10, 1e-6) -- 0.5 s × 20
+		for _ = 1, 5 do
+			Match.step(m, 0.5)
+		end
+		H.expect(e.health).toBeCloseTo(h0 - 60, 1e-6) -- 3 s no total, sem passar disso
+		Match.step(m, 0.5)
+		H.expect(e.health).toBeCloseTo(h0 - 60, 1e-6) -- efeito acabou
+	end)
+
+	H.it("AC-3 dot que mata dá a recompensa do inimigo ao dono, uma vez só", function()
+		local m = arena()
+		place(m, "Dragonelli", 12, 6, 3)
+		local e = foe(m, "Tank", 12)
+		fireOnce(m, 0.1)
+		e.health = 25 -- dot de 20/s: morre no 3º passo de 0.5 s
+		local coins0 = m.coins[1]
+		Match.step(m, 0.5)
+		Match.step(m, 0.5)
+		H.expect(m.coins[1]).toBe(coins0)
+		local events = Match.step(m, 0.5)
+		local killed = false
+		for _, ev in events do
+			if ev.kind == "kill" and ev.enemy == e and ev.owner == 1 then
+				killed = true
+			end
+		end
+		H.expect(killed).toBe(true)
+		H.expect(m.coins[1]).toBe(coins0 + 40) -- recompensa do Tank
+		H.expect(e.health <= 0).toBe(true)
+		Match.step(m, 0.5)
+		H.expect(m.coins[1]).toBe(coins0 + 40)
+	end)
+end)
+
+H.describe("Match ataques (012 AC-4)", function()
+	H.it("AC-4 cada ataque emite evento attack com towerUid, vfx, level, origin e hits[{pos}]", function()
+		local m = arena()
+		local id = place(m, "Tralelito", 12, -6, 2)
+		local a = foe(m, "Tank", 10)
+		local b = foe(m, "Tank", 13)
+		local events = attackEvents(Match.step(m, 0.1))
+		H.expect(#events).toBe(1)
+		local ev = events[1]
+		H.expect(ev.towerUid).toBe(id)
+		H.expect(ev.vfx).toBe(AttacksConfig.Kits.Tralelito[2].vfx)
+		H.expect(ev.level).toBe(2)
+		H.expect(ev.origin.x).toBe(12)
+		H.expect(ev.origin.z).toBe(-6)
+		H.expect(#ev.hits).toBe(2)
+		local xs = { ev.hits[1].pos.x, ev.hits[2].pos.x }
+		table.sort(xs)
+		H.expect(xs[1]).toBe(a.pos.x)
+		H.expect(xs[2]).toBe(b.pos.x)
+	end)
+
+	H.it("AC-4 sem alvo no alcance não emite attack (borda)", function()
+		local m = arena()
+		place(m, "Tralelito", 12, -6, 1)
+		foe(m, "Tank", 90)
+		H.expect(#attackEvents(Match.step(m, 0.1))).toBe(0)
+	end)
+
+	H.it("AC-4 respeita o cooldown entre ataques (Tralelito: 1 s)", function()
+		local m = arena()
+		place(m, "Tralelito", 12, -6, 1)
+		foe(m, "Tank", 12)
+		H.expect(#attackEvents(Match.step(m, 0.1))).toBe(1)
+		H.expect(#attackEvents(Match.step(m, 0.5))).toBe(0)
+		H.expect(#attackEvents(Match.step(m, 0.5))).toBe(1)
+	end)
+
+	-- Dano total de um ataque com 6 inimigos agrupados (x = 8..13), contando dot e sem mais tiros.
+	local function totalDamage(towerId: string, level: number): number
+		local m = arena()
+		local air = (Brainrots.get(towerId) :: any).placement == "air"
+		local id = place(m, towerId, 12, if air then 6 else -6, level)
+		local foes = {}
+		for x = 8, 13 do
+			table.insert(foes, foe(m, "Tank", x))
+		end
+		Match.step(m, 0.1)
+		m.towers[id].cooldown = 1e9
+		for _ = 1, 8 do
+			Match.step(m, 0.5)
+		end
+		local lost = 0
+		for _, e in foes do
+			lost += 1e6 - e.health
+		end
+		return lost
+	end
+
+	local IDS = {
+		"Tralelito",
+		"Pipoquini",
+		"Sapatino",
+		"Bananeli",
+		"Gelatino",
+		"Jacarelli",
+		"Tamboreli",
+		"Cafezini",
+		"Pinguelli",
+		"Sorvetoni",
+		"Chantilina",
+		"Dragonelli",
+		"Tigrelli",
+		"Arcobaleno",
+	}
+	for _, towerId in IDS do
+		H.it(
+			`AC-4 {towerId}: nível 3 rende mais dano total que o nível 2 (6 inimigos agrupados)`,
+			function()
+				local lvl2 = totalDamage(towerId, 2)
+				local lvl3 = totalDamage(towerId, 3)
+				H.expect(lvl3 > lvl2).toBe(true)
+			end
+		)
+	end
 end)
 
 return nil

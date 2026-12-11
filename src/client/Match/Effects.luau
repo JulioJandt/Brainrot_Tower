@@ -10,12 +10,16 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Strings = require(Shared:WaitForChild("Strings")) :: any
 local Sounds = require(Shared:WaitForChild("Config"):WaitForChild("Sounds")) :: any
 
+local AttacksConfig = require(Shared:WaitForChild("Config"):WaitForChild("Attacks")) :: any
+local AttackVfx = require(script.Parent:WaitForChild("AttackVfx")) :: any
+local TowerAnimator = require(script.Parent:WaitForChild("TowerAnimator")) :: any
+
 local Effects = {}
 
-local function playSound(id: string)
+local function playSound(id: string, volume: number?)
 	local s = Instance.new("Sound")
 	s.SoundId = id
-	s.Volume = Sounds.Volume
+	s.Volume = volume or Sounds.Volume
 	s.Parent = workspace
 	s:Play()
 	Debris:AddItem(s, 4)
@@ -92,6 +96,60 @@ local function confetti()
 	Debris:AddItem(gui, 3.5)
 end
 
+-- Estados dos inimigos (atributos Slowed/Stunned/Burning gravados pelo servidor):
+-- lento = azulado; atordoado = estrelinhas; queimando = fumaça.
+local function watchEnemyStates(part: BasePart)
+	local original = part.Color
+	local stars: BillboardGui? = nil
+	local smoke: ParticleEmitter? = nil
+
+	local function refresh()
+		part.Color = if part:GetAttribute("Slowed") == true
+			then original:Lerp(Color3.fromRGB(110, 190, 255), 0.6)
+			else original
+		if part:GetAttribute("Stunned") == true then
+			if stars == nil then
+				local gui = Instance.new("BillboardGui")
+				gui.Size = UDim2.fromOffset(70, 30)
+				gui.StudsOffset = Vector3.new(0, part.Size.Y / 2 + 1, 0)
+				gui.AlwaysOnTop = true
+				local label = Instance.new("TextLabel")
+				label.Size = UDim2.fromScale(1, 1)
+				label.BackgroundTransparency = 1
+				label.TextScaled = true
+				label.Text = "⭐⭐⭐"
+				label.Parent = gui
+				gui.Parent = part
+				stars = gui
+			end
+			(stars :: BillboardGui).Enabled = true
+		elseif stars then
+			stars.Enabled = false
+		end
+		if part:GetAttribute("Burning") == true then
+			if smoke == nil then
+				local emitter = Instance.new("ParticleEmitter")
+				emitter.Color = ColorSequence.new(Color3.fromRGB(255, 160, 60), Color3.fromRGB(150, 150, 160))
+				emitter.Size = NumberSequence.new(1.2, 2.5)
+				emitter.Transparency = NumberSequence.new(0.2, 1)
+				emitter.Lifetime = NumberRange.new(0.6, 1)
+				emitter.Rate = 14
+				emitter.Speed = NumberRange.new(2, 4)
+				emitter.EmissionDirection = Enum.NormalId.Top
+				emitter.Parent = part
+				smoke = emitter
+			end
+			(smoke :: ParticleEmitter).Enabled = true
+		elseif smoke then
+			smoke.Enabled = false
+		end
+	end
+	for _, name in { "Slowed", "Stunned", "Burning" } do
+		part:GetAttributeChangedSignal(name):Connect(refresh)
+	end
+	refresh()
+end
+
 local function watchModel(part: Instance, existing: boolean)
 	if not part:IsA("BasePart") then
 		return
@@ -110,6 +168,7 @@ local function watchModel(part: Instance, existing: boolean)
 			burst(part.Position, Color3.fromRGB(240, 240, 240), 12)
 		end)
 	else
+		watchEnemyStates(part)
 		local announced = false
 		local function announceBoss()
 			if announced or part:GetAttribute("Boss") ~= true then
@@ -143,8 +202,53 @@ function Effects.start()
 	for _, child in models:GetChildren() do
 		watchModel(child, true)
 	end
+	-- ataques (um pacote por frame): {uid, vfx, nível, ox, oy, oz, x, y, z, ...}
+	local lastAttackSound = 0
+	local attacks = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("TowerAttacks") :: RemoteEvent
+	attacks.OnClientEvent:Connect(function(batch: any)
+		if type(batch) ~= "table" then
+			return
+		end
+		local soundPlayed = false
+		for _, msg in batch do
+			if type(msg) ~= "table" or #msg < 6 or (#msg - 6) % 3 ~= 0 then
+				continue
+			end
+			local valid = true
+			for i = 1, #msg do
+				if type(msg[i]) ~= "number" or msg[i] ~= msg[i] or math.abs(msg[i]) > 1e5 then
+					valid = false
+					break
+				end
+			end
+			local vfx = if valid then AttacksConfig.VfxList[msg[2]] else nil
+			if type(vfx) ~= "string" then
+				continue
+			end
+			local origin = Vector3.new(msg[4], msg[5], msg[6])
+			local hits: { Vector3 } = {}
+			for i = 7, #msg - 2, 3 do
+				table.insert(hits, Vector3.new(msg[i], msg[i + 1], msg[i + 2]))
+			end
+			AttackVfx.play({ vfx = vfx, level = msg[3], origin = origin, hits = hits })
+			TowerAnimator.onAttack(msg[1], vfx, hits)
+			local now = os.clock()
+			if not soundPlayed and now - lastAttackSound >= Sounds.AttackMinInterval then
+				soundPlayed = true
+				lastAttackSound = now
+				local kind = (AttacksConfig.ByVfx[vfx] :: any).kind
+				local id = if msg[3] >= 3
+					then Sounds.AttackSpecial
+					elseif kind == "single" or kind == "multi" or kind == "chain" then Sounds.Attack
+					else Sounds.AttackArea
+				playSound(id, Sounds.AttackVolume)
+			end
+		end
+	end)
 	local ended = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("MatchEnded") :: RemoteEvent
 	ended.OnClientEvent:Connect(function(info: any)
+		AttackVfx.clear()
+		TowerAnimator.stop()
 		if type(info) == "table" and info.result == "vitoria" then
 			playSound(Sounds.Victory)
 			confetti()

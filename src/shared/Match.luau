@@ -1,5 +1,7 @@
 --!strict
 -- Máquina de estados da partida (pura). Avança por Match.step(dt).
+local Attacks = require("./Attacks")
+local AttacksConfig = require("./Config/Attacks")
 local Brainrots = require("./Brainrots")
 local Combat = require("./Combat")
 local BrainrotsConfig = require("./Config/Brainrots")
@@ -8,7 +10,6 @@ local Enemies = require("./Config/Enemies")
 local Path = require("./Path")
 local Placement = require("./Placement")
 local PlacementConfig = require("./Config/Placement")
-local Targeting = require("./Targeting")
 local Upgrades = require("./Upgrades")
 
 local Waves = require("./Waves")
@@ -22,7 +23,12 @@ export type EnemyState = {
 	distance: number,
 	speed: number,
 	pos: Path.Vec,
+	slowUntil: number,
+	slowFactor: number,
+	stunUntil: number,
+	dots: { Dot },
 }
+export type Dot = { key: string, dps: number, untilTime: number, owner: number }
 export type TowerState = {
 	id: number, -- id numérico da torre (sequencial)
 	air: boolean,
@@ -35,12 +41,26 @@ export type TowerState = {
 	pos: Path.Vec,
 	range: number,
 }
-export type Event = { kind: string, enemy: EnemyState?, tower: TowerState?, owner: number?, amount: number? }
+export type AttackHit = { pos: Path.Vec }
+export type Event = {
+	kind: string,
+	enemy: EnemyState?,
+	tower: TowerState?,
+	owner: number?,
+	amount: number?,
+	-- evento "attack" (spec 012)
+	towerUid: number?,
+	vfx: string?,
+	level: number?,
+	origin: Path.Vec?,
+	hits: { AttackHit }?,
+}
 export type State = {
 	status: string, -- "intermissao" | "onda" | "vitoria" | "derrota"
 	wave: number,
 	timer: number,
 	elapsed: number,
+	clock: number, -- tempo total em onda (base de lentidão, atordoamento e dano por segundo)
 	baseHealth: number,
 	baseMax: number,
 	stage: StageDef,
@@ -66,6 +86,7 @@ function Match.new(waypoints: { Path.Vec }, second: any?, third: any?): State
 		wave = 0,
 		timer = WavesConfig.IntermissionTime,
 		elapsed = 0,
+		clock = 0,
 		baseHealth = WavesConfig.BaseHealth,
 		baseMax = WavesConfig.BaseHealth,
 		stage = stage or { waves = WavesConfig.List, healthMult = 1, speedMult = 1 },
@@ -189,6 +210,62 @@ function Match.sell(m: State, playerId: number, id: any): (boolean, string?, Eve
 	return true, nil, { kind = "sold", tower = t, owner = playerId, amount = refund }
 end
 
+-- Velocidade atual do inimigo: atordoado para; lento anda na fração da velocidade.
+function Match.effectiveSpeed(m: State, e: EnemyState): number
+	if m.clock < e.stunUntil then
+		return 0
+	end
+	if m.clock < e.slowUntil then
+		return e.speed * e.slowFactor
+	end
+	return e.speed
+end
+
+local function isBoss(e: EnemyState): boolean
+	local def = Enemies[e.id]
+	return def ~= nil and def.boss == true
+end
+
+-- Lentidão não acumula (vale a mais forte); atordoamento estende. Chefões: metade da duração.
+local function applyEffects(
+	m: State,
+	e: EnemyState,
+	kit: AttacksConfig.Level,
+	owner: number,
+	towerUid: number
+)
+	local resist = if isBoss(e) then AttacksConfig.BossCCResist else 1
+	local slow = kit.slow
+	if slow then
+		local untilTime = m.clock + slow.dur * resist
+		if m.clock >= e.slowUntil or slow.factor <= e.slowFactor then
+			e.slowFactor = slow.factor
+			e.slowUntil = math.max(untilTime, if m.clock < e.slowUntil then e.slowUntil else 0)
+		end
+	end
+	local stun = kit.stun
+	if stun then
+		e.stunUntil = math.max(e.stunUntil, m.clock + stun.dur * resist)
+	end
+	local dot = kit.dot
+	if dot then
+		-- mesma torre + mesmo ataque só renova a duração (não acumula)
+		local key = `{towerUid}/{kit.vfx}`
+		local untilTime = m.clock + dot.dur
+		local found = false
+		for _, d in e.dots do
+			if d.key == key then
+				d.untilTime = untilTime
+				d.dps = dot.dps
+				found = true
+			end
+		end
+		if not found then
+			table.insert(e.dots, { key = key, dps = dot.dps, untilTime = untilTime, owner = owner })
+		end
+	end
+end
+
 local function startWave(m: State)
 	m.wave += 1
 	m.status = "onda"
@@ -215,6 +292,7 @@ function Match.step(m: State, dt: number): { Event }
 
 	-- onda em andamento
 	m.elapsed += dt
+	m.clock += dt
 	while m.queueIndex <= #m.queue and m.queue[m.queueIndex].time <= m.elapsed do
 		local s = m.queue[m.queueIndex]
 		m.queueIndex += 1
@@ -226,6 +304,10 @@ function Match.step(m: State, dt: number): { Event }
 			distance = 0,
 			speed = def.speed * m.stage.speedMult,
 			pos = Path.positionAt(m.waypoints, 0),
+			slowUntil = 0,
+			slowFactor = 1,
+			stunUntil = 0,
+			dots = {},
 		}
 		m.nextUid += 1
 		table.insert(m.enemies, e)
@@ -235,7 +317,7 @@ function Match.step(m: State, dt: number): { Event }
 	-- movimento e chegada ao fim
 	local alive: { EnemyState } = {}
 	for _, e in m.enemies do
-		e.distance += e.speed * dt
+		e.distance += Match.effectiveSpeed(m, e) * dt
 		if e.distance >= m.pathLength then
 			local newBase = Combat.applyDamage(m.baseHealth, Enemies[e.id].baseDamage)
 			m.baseHealth = newBase
@@ -247,21 +329,62 @@ function Match.step(m: State, dt: number): { Event }
 	end
 	m.enemies = alive
 
+	-- dano por segundo (pode matar e dá a recompensa ao dono do efeito)
+	for _, e in m.enemies do
+		if #e.dots > 0 then
+			local keep: { Dot } = {}
+			for _, d in e.dots do
+				if e.health > 0 then
+					local active = math.max(0, math.min(dt, d.untilTime - (m.clock - dt)))
+					local newHealth, died = Combat.applyDamage(e.health, d.dps * active)
+					e.health = newHealth
+					if died then
+						m.coins[d.owner] = (m.coins[d.owner] or 0) + Economy.reward(e.id)
+						table.insert(events, { kind = "kill", enemy = e, owner = d.owner })
+					end
+				end
+				if d.untilTime > m.clock then
+					table.insert(keep, d)
+				end
+			end
+			e.dots = keep
+		end
+	end
+
 	-- torres atacam
 	for _, t in m.towers do
 		t.cooldown -= dt
 		if t.cooldown <= 0 then
-			local target = Targeting.pick(t, m.enemies)
-			if target then
-				local def = Upgrades.stats(Brainrots.get(t.towerId) :: any, t.brLevel, t.level)
-				t.cooldown = def.cooldown
-				local newHealth, died = Combat.applyDamage(target.health, def.damage)
-				target.health = newHealth
-				table.insert(events, { kind = "shot", tower = t, enemy = target })
-				if died then
-					m.coins[t.owner] = (m.coins[t.owner] or 0) + Economy.reward(target.id)
-					table.insert(events, { kind = "kill", enemy = target, owner = t.owner })
+			local stats = Upgrades.stats(Brainrots.get(t.towerId) :: any, t.brLevel, t.level)
+			local kit = Attacks.kit(t.towerId, t.level)
+			local hits =
+				Attacks.resolve({ pos = t.pos, range = t.range, damage = stats.damage }, m.enemies, kit)
+			if #hits > 0 then
+				t.cooldown = stats.cooldown
+				table.insert(events, { kind = "shot", tower = t, enemy = hits[1].enemy })
+				local positions: { AttackHit } = {}
+				for _, h in hits do
+					local e = h.enemy
+					table.insert(positions, { pos = { x = e.pos.x, y = e.pos.y, z = e.pos.z } })
+					if e.health > 0 then
+						local newHealth, died = Combat.applyDamage(e.health, h.damage)
+						e.health = newHealth
+						applyEffects(m, e, kit, t.owner, t.id)
+						if died then
+							m.coins[t.owner] = (m.coins[t.owner] or 0) + Economy.reward(e.id)
+							table.insert(events, { kind = "kill", enemy = e, owner = t.owner })
+						end
+					end
 				end
+				table.insert(events, {
+					kind = "attack",
+					towerUid = t.id,
+					tower = t,
+					vfx = kit.vfx,
+					level = t.level,
+					origin = { x = t.pos.x, y = t.pos.y, z = t.pos.z },
+					hits = positions,
+				})
 			else
 				t.cooldown = 0
 			end

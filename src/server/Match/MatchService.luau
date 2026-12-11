@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Debris = game:GetService("Debris")
+local ServerStorage = game:GetService("ServerStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Match = require(Shared:WaitForChild("Match")) :: any
@@ -19,6 +20,7 @@ local MatchRequest = require(Shared:WaitForChild("MatchRequest")) :: any
 local StagesConfig = require(Shared:WaitForChild("Config"):WaitForChild("Stages")) :: any
 local Strings = require(Shared:WaitForChild("Strings")) :: any
 local EnemiesConfig = require(Shared:WaitForChild("Config"):WaitForChild("Enemies")) :: any
+local AttacksConfig = require(Shared:WaitForChild("Config"):WaitForChild("Attacks")) :: any
 local DataService = require(script.Parent.Parent:WaitForChild("Common"):WaitForChild("DataService")) :: any
 
 local COLORS: { [string]: Color3 } = {
@@ -40,6 +42,8 @@ local state: any = nil
 local mapInfo: any = nil
 local models: { [number]: BasePart } = {}
 local towerModels: { [number]: BasePart } = {}
+local towerVisuals: { [number]: Model } = {} -- modelo bonito (ServerStorage.TowerModels), se existir
+local pendingAttacks: { any } = {} -- ataques do frame, enviados juntos (TowerAttacks)
 local container: Folder
 local kills: { [number]: number } = {} -- por UserId
 local placed: { [number]: number } = {}
@@ -220,6 +224,29 @@ local function applyUpgradeVisual(part: BasePart, level: number)
 	gui.Enabled = level > 1
 end
 
+-- Modelo da torre: ServerStorage.TowerModels.<id> (PrimaryPart "Root" no pé, frente −Z; atributo
+-- Flying nos aéreos). Sem modelo → nil e fica o bloco colorido. Devolve o clone já no Workspace.
+local function makeVisual(towerId: string, uid: number, pos: any): Model?
+	local folder = ServerStorage:FindFirstChild("TowerModels")
+	local template = folder and folder:FindFirstChild(towerId)
+	if template == nil or not template:IsA("Model") or template.PrimaryPart == nil then
+		return nil
+	end
+	local model = template:Clone()
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false -- o clique é do bloco invisível (TowerPanel)
+		end
+	end
+	model:PivotTo(CFrame.new(pos.x, pos.y, pos.z))
+	model:SetAttribute("TowerUid", uid) -- o TowerAnimator acha o modelo por aqui
+	model:SetAttribute("BaseScale", model:GetScale()) -- a escala do upgrade é relativa a esta
+	model.Parent = container
+	return model
+end
+
 -- Chamado pelo PlacementService (já validados o formato e os números finitos).
 -- A altura é calculada aqui pelo Match; o cliente manda só x e z. Devolve (ok, motivo).
 function MatchService.placeAt(
@@ -242,6 +269,12 @@ function MatchService.placeAt(
 	local part = makePart(towerId, towerColor(towerId), TOWER_BASE, Vector3.new(pos.x, pos.y + 2.5, pos.z))
 	towerModels[uid] = part
 	writeTowerAttributes(part, state.towers[uid])
+	local visual = makeVisual(towerId, uid, pos)
+	if visual then
+		-- o bloco vira só a área de clique (invisível); o modelo é o visual
+		part.Transparency = 1
+		towerVisuals[uid] = visual
+	end
 	return true, nil
 end
 
@@ -260,6 +293,12 @@ function MatchService.upgrade(player: Player, uid: number): boolean
 	if part and t then
 		writeTowerAttributes(part, t)
 		applyUpgradeVisual(part, t.level)
+		local visual = towerVisuals[uid]
+		if visual then
+			part.Transparency = 1
+			visual:ScaleTo((visual:GetAttribute("BaseScale") :: number) * (1 + 0.12 * (t.level - 1)))
+			visual:SetAttribute("Level", t.level)
+		end
 	end
 	return true
 end
@@ -275,6 +314,12 @@ function MatchService.sell(player: Player, uid: number): boolean
 	end
 	local part = towerModels[uid]
 	towerModels[uid] = nil
+	local visual = towerVisuals[uid]
+	if visual then
+		towerVisuals[uid] = nil
+		visual:SetAttribute("Sold", true)
+		Debris:AddItem(visual, 0.5)
+	end
 	if part then
 		part:SetAttribute("Sold", true) -- o cliente mostra o "puf"
 		part.Transparency = 1
@@ -310,8 +355,56 @@ local function makeBossModel(e: any, def: any): BasePart
 	return part
 end
 
+local function setIfChanged(inst: Instance, name: string, value: boolean)
+	if inst:GetAttribute(name) ~= value then
+		inst:SetAttribute(name, value)
+	end
+end
+
+local function round1(n: number): number
+	return math.floor(n * 10 + 0.5) / 10
+end
+
+-- Mensagem compacta de um ataque: {uid, índice do vfx, nível, ox, oy, oz, x1, y1, z1, x2, ...}
+local function packAttack(ev: any): { number }?
+	local index = AttacksConfig.VfxIndex[ev.vfx]
+	if index == nil then
+		return nil
+	end
+	local msg =
+		{ ev.towerUid, index, ev.level, round1(ev.origin.x), round1(ev.origin.y), round1(ev.origin.z) }
+	for i, h in ev.hits do
+		if i > AttacksConfig.MaxNetHits then
+			break
+		end
+		table.insert(msg, round1(h.pos.x))
+		table.insert(msg, round1(h.pos.y))
+		table.insert(msg, round1(h.pos.z))
+	end
+	return msg
+end
+
+-- Um único FireAllClients por frame com todos os ataques agregados.
+local function flushAttacks()
+	if #pendingAttacks == 0 then
+		return
+	end
+	local batch = pendingAttacks
+	pendingAttacks = {}
+	local folder = ReplicatedStorage:FindFirstChild("Remotes")
+	local remote = folder and folder:FindFirstChild("TowerAttacks")
+	if remote and remote:IsA("RemoteEvent") then
+		remote:FireAllClients(batch)
+	end
+end
+
 local function handleEvent(ev: any)
-	if ev.kind == "spawn" then
+	if ev.kind == "attack" then
+		local msg = packAttack(ev)
+		if msg then
+			table.insert(pendingAttacks, msg)
+		end
+	elseif ev.kind == "spawn" then
 		local e = ev.enemy
 		local p = e.pos
 		local def = EnemiesConfig[e.id]
@@ -406,17 +499,26 @@ function MatchService.start(mapId: string, stageNumber: number, onEnd: (() -> ()
 					task.delay(LobbyConfig.ReturnToLobbyDelay, onEnd)
 				end
 				table.clear(towerModels)
+				for uid, v in towerVisuals do
+					v:Destroy()
+					towerVisuals[uid] = nil
+				end
 				for uid, m in models do
 					m:Destroy()
 					models[uid] = nil
 				end
 			end
 		end
+		flushAttacks()
 		publishHud(state)
 		for _, e in state.enemies do
 			local m = models[e.uid]
 			if m then
 				m.Position = Vector3.new(e.pos.x, e.pos.y + m.Size.Y / 2, e.pos.z)
+				-- estados para o cliente (só mudam quando o valor muda)
+				setIfChanged(m, "Slowed", state.clock < e.slowUntil and e.stunUntil <= state.clock)
+				setIfChanged(m, "Stunned", state.clock < e.stunUntil)
+				setIfChanged(m, "Burning", #e.dots > 0)
 				if m:GetAttribute("Boss") then
 					m:SetAttribute("BossHealth", math.max(0, e.health))
 				end

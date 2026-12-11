@@ -47,3 +47,7 @@ O servidor grava o atributo `Status` (ex.: "2/4 · 12 s") em cada `CapsuleN`; o 
 - Plataforma para o código: `center` = Position (x, z), `size` = Size (x, z), `topY` = atributo TopY.
 - Quantidade: praia = 5, floresta = 6, cidade = 6.
 - A pasta `Slots/` antiga não é mais lida pelo código (011); pode ser apagada dos mapas.
+
+## Cenário dos mapas e modelos das torres (spec 012)
+- `ServerStorage.Maps.<mapa>.Scenery` (Folder): só decoração. Todas as partes têm CanCollide/CanQuery/CanTouch = false, e o código não depende dela. A pasta antiga `Deco1..8` foi removida.
+- `ServerStorage.TowerModels.<brainrotId>` (Model, 14 modelos): o PrimaryPart é `Root`, invisível, 3×0.2×3, centrado na origem, no pé do modelo. A frente do modelo fica para −Z (LookVector). O atributo `Flying=true` marca os aéreos.

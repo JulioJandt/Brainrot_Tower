@@ -9,6 +9,12 @@ local Sounds = {
 	Victory = "rbxasset://sounds/victory.wav",
 	Defeat = "rbxasset://sounds/uuhhh.mp3", -- "uhhh" engraçado; dá para trocar por outro
 	BossAlert = "rbxasset://sounds/bass.mp3",
+	-- Ataques (spec 012): um som curto por categoria, tocados com limite de frequência
+	Attack = "rbxasset://sounds/button.wav",
+	AttackArea = "rbxasset://sounds/button.wav",
+	AttackSpecial = "rbxasset://sounds/electronicpingshort.wav",
+	AttackVolume = 0.25,
+	AttackMinInterval = 0.12,
 	Volume = 0.5,
 }
 

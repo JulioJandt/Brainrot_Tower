@@ -21,6 +21,7 @@ local Remotes = {
 		"ToggleAutoSpin",
 		"RequestUpgradeTower",
 		"RequestSellTower",
+		"TowerAttacks", -- servidor → todos: ataques do frame, agregados (spec 012)
 	} :: { string },
 	Functions = {} :: { string },
 }

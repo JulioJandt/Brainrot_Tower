@@ -15,6 +15,7 @@ if mode == "match" then
 	require(match:WaitForChild("TowerBar")).start()
 	require(match:WaitForChild("TowerPanel")).start()
 	require(match:WaitForChild("Effects")).start()
+	require(match:WaitForChild("TowerAnimator")).start()
 else
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("LobbyHud")).start()
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("CapsuleController")).start()

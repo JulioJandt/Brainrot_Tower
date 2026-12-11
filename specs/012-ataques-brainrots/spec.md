@@ -1,6 +1,6 @@
 # 012 — Ataques temáticos por brainrot, que evoluem com o nível
 
-Status: em-andamento
+Status: concluída
 Constituição relevante: §1, §2, §5, §6
 
 ## Objetivo
@@ -38,7 +38,7 @@ Cada brainrot ataca do seu jeito, e o ataque muda de verdade a cada melhoria na 
   - `multi n`: os n mais avançados no alcance;
   - `splash r`: o alvo + todos a ≤ r dele;
   - `chain n`: pula para o mais próximo ainda não acertado, a ≤ `ChainRange`;
-  - `line`: todos no alcance a ≤ largura/2 da reta torre→alvo;
+  - `line`: todos no alcance a ≤ largura/2 da semirreta que sai da torre em direção ao alvo (para a frente);
   - `aura`: todos a ≤ r da torre;
   - `all`: todos no alcance.
   Nunca acerta inimigo morto ou fora do alcance, exceto o splash ao redor do alvo.
@@ -83,12 +83,12 @@ Cada brainrot ataca do seu jeito, e o ataque muda de verdade a cada melhoria na 
 - Testes: `tests/Attacks.spec.luau`, mais casos em `tests/Match.spec.luau`
 
 ## Tarefas
-- [ ] T-1 Config/Attacks (14 × 3) + Attacks.resolve
-- [ ] T-2 Match: slow/stun/dot, eventos attack e resistência de chefão
-- [ ] T-3 MatchService: batch TowerAttacks + uso de TowerModels
-- [ ] T-4 AttackVfx: todos os efeitos (pool, limites)
-- [ ] T-5 TowerAnimator + efeitos de estado nos inimigos
-- [ ] T-6 (Claude via MCP) Modelos simples dos 14 brainrots em ServerStorage.TowerModels
+- [x] T-1 Config/Attacks (14 × 3) + Attacks.resolve
+- [x] T-2 Match: slow/stun/dot, eventos attack e resistência de chefão
+- [x] T-3 MatchService: batch TowerAttacks + uso de TowerModels
+- [x] T-4 AttackVfx: todos os efeitos (pool, limites)
+- [x] T-5 TowerAnimator + efeitos de estado nos inimigos
+- [x] T-6 (Claude via MCP) Modelos simples dos 14 brainrots em ServerStorage.TowerModels
 
 ## Fora de escopo
 Rigs com Animation e AnimationGraph, sons por ataque além de 1 som curto por vfx, inimigos voadores.
