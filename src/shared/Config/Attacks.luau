@@ -181,7 +181,7 @@ return {
 	ChainRange = 8, -- salto máximo entre alvos da corrente
 	BossCCResist = 0.5, -- chefões recebem só essa fração da duração de lentidão/atordoamento
 	MaxNetHits = 8, -- posições de acerto enviadas por ataque na rede
-	MaxLiveParts = 60, -- Parts de efeito vivas ao mesmo tempo no cliente
+	MaxLiveParts = 90, -- Parts de efeito vivas ao mesmo tempo no cliente
 	LowPriorityCut = 0.7, -- acima dessa fração de MaxLiveParts, só ataques de nível 3 criam partes
 	MaxThreadsPerAttack = 24, -- threads agendadas (later) por ataque
 	-- sobrevoo do bombardeiro (s): ida até o 1º alvo, passagem sobre os alvos, volta; altura em studs

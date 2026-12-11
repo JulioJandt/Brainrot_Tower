@@ -123,8 +123,15 @@ local function rainbow(): Color3
 end
 
 -- Confete / fumaça colorida subindo e sumindo.
+-- Feito com partículas (não gasta Parts do pool); `particles` é ligado mais abaixo, depois de `emit`.
+local particles: ((pos: Vector3, color: Color3?, count: number, spread: number) -> ())? = nil
 local function puff(pos: Vector3, color: Color3?, count: number, spread: number?)
 	local s = spread or 3
+	local p = particles
+	if p then
+		p(pos, color, count, s)
+		return
+	end
 	for _ = 1, count do
 		local target = pos
 			+ Vector3.new((math.random() - 0.5) * s, 1 + math.random() * s, (math.random() - 0.5) * s)
@@ -239,6 +246,234 @@ local function rain(pos: Vector3, color: Color3?, radius: number, count: number,
 			later(0.35, puff, ground, color, 2, 1.5)
 		end)
 	end
+end
+
+-- Partículas (não contam no pool de Parts): um emissor por tipo, movido até o ponto e disparado com Emit.
+-- As partículas vivem no mundo (LockedToPart = false), então o mesmo emissor serve para vários pontos.
+local TEX = "rbxasset://textures/particles/"
+type Preset = {
+	tex: string,
+	life: NumberRange,
+	speed: NumberRange,
+	size: NumberSequence,
+	transp: NumberSequence?,
+	accel: Vector3?,
+	drag: number?,
+	spread: number?,
+	light: number?,
+	rot: NumberRange?,
+	color: ColorSequence?,
+}
+local function seq(a: number, b: number, c: number?): NumberSequence
+	if c then
+		return NumberSequence.new({
+			NumberSequenceKeypoint.new(0, a),
+			NumberSequenceKeypoint.new(0.4, b),
+			NumberSequenceKeypoint.new(1, c),
+		})
+	end
+	return NumberSequence.new(a, b)
+end
+local PRESETS: { [string]: Preset } = {
+	sparkle = {
+		tex = TEX .. "sparkles_main.dds",
+		life = NumberRange.new(0.4, 0.7),
+		speed = NumberRange.new(8, 16),
+		size = seq(1.2, 0),
+		drag = 5,
+		spread = 180,
+		light = 0.6,
+	},
+	water = {
+		tex = TEX .. "sparkles_main.dds",
+		life = NumberRange.new(0.6, 0.9),
+		speed = NumberRange.new(14, 24),
+		size = seq(1, 0.3),
+		accel = Vector3.new(0, -60, 0),
+		spread = 35,
+		light = 0.3,
+		color = ColorSequence.new(Color3.fromRGB(200, 240, 255), Color3.fromRGB(80, 170, 255)),
+	},
+	foam = {
+		tex = TEX .. "smoke_main.dds",
+		life = NumberRange.new(0.6, 1),
+		speed = NumberRange.new(3, 7),
+		size = seq(2, 5),
+		transp = seq(0.15, 1),
+		spread = 180,
+		color = ColorSequence.new(Color3.new(1, 1, 1)),
+	},
+	fire = {
+		tex = TEX .. "fire_main.dds",
+		life = NumberRange.new(0.45, 0.8),
+		speed = NumberRange.new(4, 9),
+		size = seq(3.6, 2.2, 0.3),
+		transp = seq(0.4, 0.5, 1),
+		accel = Vector3.new(0, 10, 0),
+		spread = 25,
+		light = 0.75,
+		rot = NumberRange.new(-90, 90),
+		color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 200, 60)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 110, 20)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(210, 40, 30)),
+		}),
+	},
+	smoke = {
+		tex = TEX .. "smoke_main.dds",
+		life = NumberRange.new(0.9, 1.4),
+		speed = NumberRange.new(2, 5),
+		size = seq(2, 6),
+		transp = seq(0.3, 1),
+		accel = Vector3.new(0, 3, 0),
+		spread = 180,
+		rot = NumberRange.new(-60, 60),
+	},
+	confetti = {
+		tex = TEX .. "sparkles_main.dds",
+		life = NumberRange.new(0.9, 1.4),
+		speed = NumberRange.new(14, 22),
+		size = seq(0.8, 0.5),
+		accel = Vector3.new(0, -30, 0),
+		drag = 2,
+		spread = 60,
+		light = 0.6,
+		rot = NumberRange.new(-360, 360),
+	},
+	snow = {
+		tex = TEX .. "sparkles_main.dds",
+		life = NumberRange.new(0.8, 1.2),
+		speed = NumberRange.new(4, 9),
+		size = seq(0.9, 0.2),
+		accel = Vector3.new(0, -12, 0),
+		spread = 180,
+		light = 0.5,
+		color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 230, 255)),
+	},
+	vortex = {
+		tex = TEX .. "forcefield_vortex_main.dds",
+		life = NumberRange.new(0.6, 0.9),
+		speed = NumberRange.new(0, 1),
+		size = seq(3, 9),
+		transp = seq(0.2, 1),
+		light = 0.6,
+		rot = NumberRange.new(-400, 400),
+	},
+}
+local pfolder: Folder? = nil
+local emitters: { [string]: ParticleEmitter } = {}
+local function emitter(kind: string): ParticleEmitter?
+	local pf = pfolder
+	if pf == nil or pf.Parent == nil then
+		pf = Instance.new("Folder")
+		pf.Name = "AttackParticles"
+		pf.Parent = workspace
+		pfolder = pf
+		emitters = {}
+	end
+	local e = emitters[kind]
+	if e and e.Parent then
+		return e
+	end
+	local pr = PRESETS[kind]
+	if pr == nil then
+		return nil
+	end
+	local anchor = Instance.new("Part")
+	anchor.Name = kind
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.CanTouch = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.one * 0.2
+	anchor.Parent = pf
+	local pe = Instance.new("ParticleEmitter")
+	pe.Enabled = false
+	pe.Texture = pr.tex
+	pe.Lifetime = pr.life
+	pe.Speed = pr.speed
+	pe.Size = pr.size
+	pe.Transparency = pr.transp or NumberSequence.new(0, 1)
+	pe.Acceleration = pr.accel or Vector3.zero
+	pe.Drag = pr.drag or 0
+	pe.SpreadAngle = Vector2.new(pr.spread or 180, pr.spread or 180)
+	pe.LightEmission = pr.light or 0
+	pe.Rotation = NumberRange.new(0, 360)
+	pe.RotSpeed = pr.rot or NumberRange.new(0, 0)
+	pe.EmissionDirection = Enum.NormalId.Top
+	pe.Parent = anchor
+	emitters[kind] = pe
+	return pe
+end
+
+-- Dispara `n` partículas do tipo em `pos`. Cor opcional (senão a do preset).
+local function emit(kind: string, pos: Vector3, n: number, color: Color3?, dir: Vector3?)
+	local pe = emitter(kind)
+	if pe == nil then
+		return
+	end
+	local pr = PRESETS[kind]
+	if color then
+		pe.Color = ColorSequence.new(color)
+	else
+		pe.Color = pr.color or ColorSequence.new(Color3.new(1, 1, 1))
+	end
+	local anchor = pe.Parent :: BasePart
+	if dir and dir.Magnitude > 0.01 then
+		anchor.CFrame = CFrame.lookAt(pos, pos + dir) * CFrame.Angles(-math.pi / 2, 0, 0)
+	else
+		anchor.CFrame = CFrame.new(pos)
+	end
+	pe:Emit(n)
+end
+
+-- Confete de várias cores (cada cor um Emit).
+local CONFETTI = {
+	Color3.fromRGB(255, 90, 120),
+	Color3.fromRGB(255, 210, 70),
+	Color3.fromRGB(90, 200, 255),
+	Color3.fromRGB(130, 230, 120),
+	Color3.fromRGB(200, 130, 255),
+}
+local function confetti(pos: Vector3, n: number)
+	local each = math.max(1, math.floor(n / #CONFETTI))
+	for _, c in CONFETTI do
+		emit("confetti", pos, each, c)
+	end
+end
+
+particles = function(pos: Vector3, color: Color3?, count: number, spread: number)
+	local at = pos + Vector3.new(0, 1, 0)
+	if color then
+		emit("sparkle", at, count * 3, color)
+		emit("smoke", at, math.max(1, math.floor(count / 2)), color)
+	else
+		confetti(at, count * 4)
+	end
+	if spread >= 4 then
+		emit("smoke", at, 2, Color3.fromRGB(235, 235, 245))
+	end
+end
+
+-- Repete `fn(t)` a cada `step` segundos por `dur` segundos numa só thread (t de 0 a 1).
+local function loop(dur: number, step: number, fn: (number) -> ())
+	local g = generation
+	local mine = ctx
+	task.spawn(function()
+		local t0 = os.clock()
+		while g == generation do
+			local t = (os.clock() - t0) / dur
+			if t > 1 then
+				break
+			end
+			local previous = ctx
+			ctx = mine
+			fn(t)
+			ctx = previous
+			task.wait(step)
+		end
+	end)
 end
 
 local function hitAt(a: Attack, i: number): Vector3
@@ -393,12 +628,28 @@ RUN.bolts = function(a, s)
 	end
 end
 
+-- SUPERNOVA: estrela que pulsa, anéis arco-íris e raios em todos os alvos.
 RUN.nova = function(a, s)
-	blob(a.origin + Vector3.new(0, 2, 0), rainbow(), 14, 0.7)
-	ring(a.origin, rainbow(), 20, 0.8)
+	local center = a.origin + Vector3.new(0, 3, 0)
+	fx(
+		BALL,
+		Color3.new(1, 1, 1),
+		Vector3.one * 2,
+		CFrame.new(center),
+		{ Size = Vector3.one * 6, Transparency = 1 },
+		0.5
+	)
+	emit("vortex", center, 2, C(255, 160, 255))
+	for i = 0, 2 do
+		later(0.12 * i, function()
+			ring(a.origin, Color3.fromHSV(i / 3, 0.7, 1), 8 + i * 6, 0.6)
+			emit("sparkle", center, 12, Color3.fromHSV(math.random(), 0.6, 1))
+		end)
+	end
 	for _, p in a.hits do
-		bolt(muzzle(a), p + Vector3.new(0, 1, 0), rainbow(), s.size or 1, 0.5)
-		puff(p, nil, 3, 2.5)
+		bolt(center, p + Vector3.new(0, 1, 0), rainbow(), s.size or 1, 0.5)
+		emit("sparkle", p + Vector3.new(0, 1, 0), 6, rainbow())
+		confetti(p + Vector3.new(0, 1, 0), 5)
 	end
 end
 
@@ -416,63 +667,204 @@ RUN.burst = function(a, s)
 	end
 end
 
-RUN.wave = function(a, s)
-	local c = s.color or rainbow()
-	local far = a.hits[1]
-	for _, p in a.hits do
-		if (p - a.origin).Magnitude > (far - a.origin).Magnitude then
-			far = p
-		end
-	end
-	if far == nil then
-		return
-	end
-	local from = a.origin + Vector3.new(0, 0.2, 0)
-	local dir = (far - from) * Vector3.new(1, 0, 1)
-	if dir.Magnitude < 0.5 then
-		return
-	end
-	local to = from + dir.Unit * (dir.Magnitude + 3)
-	local width = (kitOf(a) and kitOf(a).width or 4) + 1
-	wave(from, to, c, width, s.size or 2, 0.9)
-	for _, p in a.hits do
-		puff(p, c, 2, 2)
-	end
-end
-
-RUN.flames = function(a, _s, kit)
+-- Ponto mais distante entre os acertos (onde a onda/o fogo termina).
+local function farthest(a: Attack): Vector3
 	local far = hitAt(a, 1)
 	for _, p in a.hits do
 		if (p - a.origin).Magnitude > (far - a.origin).Magnitude then
 			far = p
 		end
 	end
-	local from = a.origin + Vector3.new(0, 2, 0)
-	local dir = far - from
-	local orange, yellow = C(255, 120, 30), C(255, 210, 60)
-	for i = 1, 6 do
-		later(0.07 * i, function()
-			local t = i / 6
-			local pos = from + dir * t
-			fx(
-				BALL,
-				if i % 2 == 0 then orange else yellow,
-				Vector3.one * (1 + t * 2),
-				CFrame.new(pos),
-				{ Size = Vector3.one * (2 + t * 3), Transparency = 0.8 },
-				0.5
+	return far
+end
+
+type GroupPart = {
+	shape: Enum.PartType,
+	color: Color3,
+	size: Vector3,
+	off: CFrame,
+	mat: Enum.Material?,
+	tr: number?,
+}
+
+-- Move um grupo de partes juntas de cf0 até cf1 (cada uma com seu offset local) e some no fim.
+local function group(parts: { GroupPart }, cf0: CFrame, cf1: CFrame, dur: number)
+	for _, d in parts do
+		local p = fx(d.shape, d.color, d.size, cf0 * d.off, { CFrame = cf1 * d.off }, dur, d.mat)
+		if p then
+			p.Transparency = d.tr or 0
+			local info = TweenInfo.new(
+				dur * 0.25,
+				Enum.EasingStyle.Linear,
+				Enum.EasingDirection.In,
+				0,
+				false,
+				dur * 0.75
 			)
+			TweenService:Create(p, info, { Transparency = 1 }):Play()
+		end
+	end
+end
+
+-- Onda simples (batida, jato quente): placa que avança + fumaça colorida.
+local function simpleWave(a: Attack, s: Style)
+	local c = s.color or rainbow()
+	local far = farthest(a)
+	local from = a.origin + Vector3.new(0, 0.2, 0)
+	local dir = (far - from) * Vector3.new(1, 0, 1)
+	if dir.Magnitude < 0.5 then
+		return
+	end
+	local to = from + dir.Unit * (dir.Magnitude + 3)
+	local kit = kitOf(a)
+	local width = (if kit and kit.width then kit.width else 4) + 1
+	wave(from, to, c, width, s.size or 2, 0.7)
+	loop(0.7, 0.12, function(t)
+		emit("smoke", from:Lerp(to, t) + Vector3.new(0, 1, 0), 2, c)
+	end)
+	for _, p in a.hits do
+		emit("sparkle", p + Vector3.new(0, 1, 0), 5, c)
+	end
+end
+
+-- TSUNAMI: paredão d'água com crista curvada e espuma que varre o caminho, com spray e respingos.
+local function tsunami(a: Attack)
+	local far = farthest(a)
+	local from = Vector3.new(a.origin.X, far.Y - 1, a.origin.Z)
+	local dir = (far - from) * Vector3.new(1, 0, 1)
+	if dir.Magnitude < 0.5 then
+		return
+	end
+	local to = from + dir.Unit * (dir.Magnitude + 6)
+	local kit = kitOf(a)
+	local width = (if kit and kit.width then kit.width else 6) + 4
+	local h = 7
+	local deep, mid, light = C(30, 110, 230), C(60, 160, 255), C(150, 220, 255)
+	local glass = Enum.Material.Glass
+	local parts: { GroupPart } = {
+		{
+			shape = BLOCK,
+			color = deep,
+			size = Vector3.new(width, h, 3),
+			off = CFrame.new(0, h / 2, 1.5),
+			mat = glass,
+			tr = 0.15,
+		},
+		{
+			shape = BLOCK,
+			color = mid,
+			size = Vector3.new(width, h * 0.6, 2.5),
+			off = CFrame.new(0, h * 0.3, 4),
+			mat = glass,
+			tr = 0.25,
+		},
+		{
+			shape = BLOCK,
+			color = light,
+			size = Vector3.new(width, h * 0.3, 2),
+			off = CFrame.new(0, h * 0.15, 6),
+			mat = glass,
+			tr = 0.35,
+		},
+		{
+			shape = CYL,
+			color = mid,
+			size = Vector3.new(width, 4, 4),
+			off = CFrame.new(0, h, -0.3),
+			mat = glass,
+			tr = 0.1,
+		},
+		{
+			shape = CYL,
+			color = light,
+			size = Vector3.new(width - 1, 2.4, 2.4),
+			off = CFrame.new(0, h + 0.4, -1.8),
+			mat = glass,
+			tr = 0.1,
+		},
+	}
+	for k = 0, 4 do
+		local x = -width / 2 + 1 + k * (width - 2) / 4
+		table.insert(parts, {
+			shape = BALL,
+			color = Color3.new(1, 1, 1),
+			size = Vector3.one * 1.8,
+			off = CFrame.new(x, h + 1.6, -0.8),
+			mat = Enum.Material.SmoothPlastic,
+		})
+	end
+	local dur = 1.1
+	local cf0 = CFrame.lookAt(from, from + dir)
+	local cf1 = CFrame.lookAt(to, to + dir)
+	group(parts, cf0, cf1, dur)
+	local right = cf0.RightVector
+	loop(dur, 0.08, function(t)
+		local front = from:Lerp(to, t)
+		for k = -1, 1 do
+			local p = front + right * (k * width * 0.35)
+			emit("water", p + Vector3.new(0, h + 1, 0), 3)
+			emit("foam", p + Vector3.new(0, 0.6, 0), 1)
+		end
+	end)
+	local total = (to - from).Magnitude
+	for i, p in a.hits do
+		local d = ((p - from) * Vector3.new(1, 0, 1)).Magnitude
+		later(math.clamp(d / total * dur, 0, dur), function()
+			emit("water", p + Vector3.new(0, 0.5, 0), 10)
+			emit("foam", p, 4)
+			if i <= 3 then
+				ring(p, light, 4, 0.4)
+			end
 		end)
 	end
-	-- chamas que ficam alguns segundos nos alvos
+	later(dur, function()
+		emit("water", to + Vector3.new(0, 1, 0), 20)
+		emit("foam", to, 8)
+	end)
+end
+
+RUN.wave = function(a, s)
+	if a.vfx == "tsunami" then
+		tsunami(a)
+	else
+		simpleWave(a, s)
+	end
+end
+
+-- BAFO DE FOGO: jato de fogo em cone até o alvo e chamas que ficam queimando no chão.
+RUN.flames = function(a, _s, kit)
+	local far = farthest(a)
+	local from = a.origin + Vector3.new(0, 3, 0)
+	local dir = far + Vector3.new(0, 1, 0) - from
+	loop(0.5, 0.04, function(t)
+		for k = 1, 4 do
+			local u = (k / 4) * math.min(1, t * 2 + 0.2)
+			emit("fire", from + dir * u, 3, nil, dir)
+		end
+	end)
+	later(0.25, function()
+		emit("sparkle", far + Vector3.new(0, 1, 0), 8, C(255, 200, 80))
+	end)
+	local spots: { Vector3 } = {}
 	for i, p in a.hits do
 		if i > 4 then
 			break
 		end
-		lingering(p, orange, (kit.width or 6) * 0.45, 3)
+		table.insert(spots, p)
+		ring(p, C(255, 150, 60), (kit.width or 6) * 0.6, 0.4)
 	end
+	loop(3, 0.15, function()
+		for _, p in spots do
+			emit("fire", p + Vector3.new((math.random() - 0.5) * 2.5, 0.5, (math.random() - 0.5) * 2.5), 2)
+			if math.random() < 0.3 then
+				emit("smoke", p + Vector3.new(0, 2, 0), 1, C(120, 110, 120))
+			end
+		end
+	end)
 end
 
+-- SOBREVOO: o Jacarelli voa (TowerAnimator) e solta bombas com pavio aceso;
+-- cada bomba explode em fogo, fumaça colorida e confete.
 RUN.bomber = function(a, s, kit)
 	local F = Config.Flight
 	local bombs = kit.pulses or 5
@@ -484,16 +876,22 @@ RUN.bomber = function(a, s, kit)
 			fx(
 				BALL,
 				s.color or C(70, 70, 90),
-				Vector3.one * 1.6,
+				Vector3.one * 1.8,
 				CFrame.new(from),
 				{ Position = target },
 				F.bombFall
 			)
+			loop(F.bombFall, 0.05, function(t)
+				emit("sparkle", from:Lerp(target, t) + Vector3.new(0, 1.2, 0), 1, C(255, 200, 80))
+			end)
 			later(F.bombFall, function()
-				-- explosão de confete e fumaça colorida
-				blob(target, C(255, 200, 80), (kit.radius or 7) * 0.6, 0.4)
-				puff(target, nil, 6, 5)
-				puff(target, C(200, 200, 215), 3, 4)
+				local r = kit.radius or 7
+				blob(target, C(255, 200, 80), r * 0.7, 0.35)
+				ring(target, C(255, 150, 60), r, 0.45)
+				emit("fire", target + Vector3.new(0, 1, 0), 14)
+				emit("smoke", target + Vector3.new(0, 1.5, 0), 6, C(255, 170, 210))
+				emit("smoke", target + Vector3.new(0, 1.5, 0), 4, C(200, 200, 230))
+				confetti(target + Vector3.new(0, 1, 0), 20)
 			end)
 		end)
 	end
@@ -524,6 +922,11 @@ function AttackVfx.clear()
 	if folder then
 		folder:Destroy()
 		folder = nil
+	end
+	if pfolder then
+		pfolder:Destroy()
+		pfolder = nil
+		emitters = {}
 	end
 end
 
