@@ -18,14 +18,15 @@ Cada item vira uma spec. Público principal: crianças de 7 a 12 anos. A ordem g
 | 012 | Ataques temáticos por brainrot (3 níveis: tsunami, sobrevoo bombardeiro...) + animações ✅ | diversão e vontade de melhorar |
 | 013 ✅ | Modelagem 3D caprichada dos 14 brainrots (visual fiel aos memes, §5 atualizada) | apelo visual |
 | 014 | Modo Infinito + Desafio do Dia + Ranking no lobby | jogar todo dia depois da história |
-| 015 | Índice de coleção (prêmio por completar), login diário de 7 dias, códigos | retenção barata |
-| 016 | Lançamento (beta): ícone, thumbnails, analytics de funil, badges | descoberta + dados reais |
-| 017 | Traços (roleta de bônus, ganhos jogando) + Evolução de brainrot (materiais do Desafio/Infinito) | progressão longa |
-| 018 | Raids co-op: chefão gigante semanal para 4 amigos, brainrot exclusivo | jogar com amigos |
-| 019 | Passe de Temporada (trilha grátis + premium) com missões semanais | receita recorrente |
-| 020 | Gamepasses extras (2x velocidade, VIP, +1 slot no time) | mais receita |
-| 021 | Dev products extras (reviver base) | receita recorrente |
-| 022 | Eventos de fim de semana e de temporada (Natal, férias) com brainrot limitado | picos de jogadores |
+| 015 | Reforma visual completa: interface cartoon, retorno visual, mapas e lobby caprichados | o jogo parecer profissional |
+| 016 | Índice de coleção (prêmio por completar), login diário de 7 dias, códigos | retenção barata |
+| 017 | Lançamento (beta): ícone, thumbnails, analytics de funil, badges | descoberta + dados reais |
+| 018 | Traços (roleta de bônus, ganhos jogando) + Evolução de brainrot (materiais do Desafio/Infinito) | progressão longa |
+| 019 | Raids co-op: chefão gigante semanal para 4 amigos, brainrot exclusivo | jogar com amigos |
+| 020 | Passe de Temporada (trilha grátis + premium) com missões semanais | receita recorrente |
+| 021 | Gamepasses extras (2x velocidade, VIP, +1 slot no time) | mais receita |
+| 022 | Dev products extras (reviver base) | receita recorrente |
+| 023 | Eventos de fim de semana e de temporada (Natal, férias) com brainrot limitado | picos de jogadores |
 
 Fora de cogitação: troca entre jogadores (público infantil, golpes).
 
