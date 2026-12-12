@@ -9,6 +9,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Strings = require(Shared:WaitForChild("Strings")) :: any
+local Theme = require(Shared:WaitForChild("Config"):WaitForChild("Theme")) :: any
+local Kit = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("Kit")) :: any
 local Placement = require(Shared:WaitForChild("Placement")) :: any
 local Match = require(Shared:WaitForChild("Match")) :: any
 local Towers = require(Shared:WaitForChild("Config"):WaitForChild("Brainrots")) :: any
@@ -98,7 +100,7 @@ function PlacementController.start()
 	ring.CanQuery = false
 	ring.CanTouch = false
 	ring.Material = Enum.Material.Neon
-	ring.Transparency = 0.8
+	ring.Transparency = 0.6
 	ring.Parent = ghost
 
 	-- botões de confirmação (celular)
@@ -117,21 +119,11 @@ function PlacementController.start()
 	boxLayout.Padding = UDim.new(0, 10)
 	boxLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	boxLayout.Parent = box
-	local function makeButton(text: string, color: Color3): TextButton
-		local b = Instance.new("TextButton")
-		b.Size = UDim2.fromOffset(145, 60)
-		b.BackgroundColor3 = color
-		b.TextColor3 = Color3.new(1, 1, 1)
-		b.TextScaled = true
-		b.Font = Enum.Font.GothamBold
-		b.Text = text
-		b.Parent = box
-		local corner = Instance.new("UICorner")
-		corner.Parent = b
-		return b
+	local function makeButton(text: string, colorName: string): TextButton
+		return Kit.button(box, text, colorName, UDim2.fromOffset(145, Theme.MinButtonHeight + 4))
 	end
-	local confirmBtn = makeButton(Strings.PlaceConfirm, Color3.fromRGB(60, 170, 80))
-	local cancelBtn = makeButton(Strings.PlaceCancel, Color3.fromRGB(180, 70, 70))
+	local confirmBtn = makeButton(Strings.PlaceConfirm, "success")
+	local cancelBtn = makeButton(Strings.PlaceCancel, "danger")
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local mapInfo: any = nil

@@ -8,10 +8,12 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Strings = require(Shared:WaitForChild("Strings")) :: any
 local Upgrades = require(Shared:WaitForChild("Upgrades")) :: any
 local Towers = require(Shared:WaitForChild("Config"):WaitForChild("Brainrots")) :: any
+local Theme = require(Shared:WaitForChild("Config"):WaitForChild("Theme")) :: any
+local Kit = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("Kit")) :: any
 
-local ENABLED = Color3.fromRGB(60, 170, 90)
-local DISABLED = Color3.fromRGB(110, 110, 110)
-local SELL = Color3.fromRGB(210, 120, 40)
+local ENABLED = "success"
+local DISABLED = "disabled"
+local SELL = "gold"
 
 local TowerPanel = {}
 
@@ -26,39 +28,24 @@ function TowerPanel.start()
 	gui.ResetOnSpawn = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local frame = Instance.new("Frame")
+	local frame = Kit.panel(gui, UDim2.fromOffset(250, 220))
 	frame.AnchorPoint = Vector2.new(0.5, 1)
-	frame.Size = UDim2.fromOffset(240, 190)
-	frame.BackgroundColor3 = Color3.fromRGB(40, 40, 70)
-	frame.BackgroundTransparency = 0.1
 	frame.Visible = false
-	frame.Parent = gui
-	local corner = Instance.new("UICorner")
-	corner.Parent = frame
 	local layout = Instance.new("UIListLayout")
 	layout.Padding = UDim.new(0, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.VerticalAlignment = Enum.VerticalAlignment.Center
 	layout.Parent = frame
 
-	local function makeLabelOrButton(class: string, height: number, order: number): any
-		local o = Instance.new(class)
-		o.LayoutOrder = order
-		o.Size = UDim2.new(1, -16, 0, height)
-		o.TextColor3 = Color3.new(1, 1, 1)
-		o.TextScaled = true
-		o.Font = Enum.Font.GothamBold
-		o.Parent = frame
-		local c = Instance.new("UICorner")
-		c.Parent = o
-		return o
-	end
-	local title = makeLabelOrButton("TextLabel", 32, 1)
-	title.BackgroundTransparency = 1
-	local stars = makeLabelOrButton("TextLabel", 26, 2)
-	stars.BackgroundTransparency = 1
-	local upBtn = makeLabelOrButton("TextButton", 50, 3)
-	local sellBtn = makeLabelOrButton("TextButton", 50, 4)
+	local title = Kit.label(frame, "", UDim2.new(1, -16, 0, 32))
+	title.LayoutOrder = 1
+	local stars = Kit.label(frame, "", UDim2.new(1, -16, 0, 26))
+	stars.LayoutOrder = 2
+	local upBtn = Kit.button(frame, "", "success", UDim2.new(1, -16, 0, Theme.MinButtonHeight))
+	upBtn.LayoutOrder = 3
+	local sellBtn = Kit.button(frame, "", "gold", UDim2.new(1, -16, 0, Theme.MinButtonHeight))
+	sellBtn.LayoutOrder = 4
 
 	local ring = Instance.new("Part")
 	ring.Name = "RangeRing"
@@ -68,8 +55,30 @@ function TowerPanel.start()
 	ring.CanQuery = false
 	ring.CanTouch = false
 	ring.Material = Enum.Material.Neon
-	ring.Color = Color3.fromRGB(120, 200, 255)
-	ring.Transparency = 0.7
+	ring.Color = Color3.fromRGB(255, 220, 60)
+	ring.Transparency = 0.55
+
+	local highlight = Instance.new("Highlight")
+	highlight.Name = "SelectHighlight"
+	highlight.FillTransparency = 0.8
+	highlight.FillColor = Color3.fromRGB(255, 220, 60)
+	highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+
+	-- contorno só na torre selecionada: o modelo bonito (se houver) ou o bloco
+	local function highlightFor(part: BasePart)
+		local models = workspace:FindFirstChild("MatchModels")
+		local target: Instance = part
+		if models then
+			for _, m in models:GetChildren() do
+				if m:IsA("Model") and m:GetAttribute("TowerUid") == part:GetAttribute("TowerUid") then
+					target = m
+					break
+				end
+			end
+		end
+		highlight.Adornee = target
+		highlight.Parent = workspace
+	end
 
 	local selected: BasePart? = nil
 	local renderConn: RBXScriptConnection? = nil
@@ -85,6 +94,8 @@ function TowerPanel.start()
 		confirming = false
 		frame.Visible = false
 		ring.Parent = nil
+		highlight.Adornee = nil
+		highlight.Parent = nil
 	end
 
 	local function refresh()
@@ -105,16 +116,16 @@ function TowerPanel.start()
 		local coins = (player:GetAttribute("Coins") :: number?) or 0
 		if price == nil then
 			upBtn.Text = Strings.TowerUpgradeMax
-			upBtn.BackgroundColor3 = DISABLED
+			Kit.setColor(upBtn, DISABLED)
 		else
 			upBtn.Text = string.format(Strings.TowerUpgrade, price)
-			upBtn.BackgroundColor3 = if coins >= price then ENABLED else DISABLED
+			Kit.setColor(upBtn, if coins >= price then ENABLED else DISABLED)
 		end
 		local refund = Upgrades.refund((part:GetAttribute("Spent") :: number?) or 0)
 		sellBtn.Text = if confirming
 			then Strings.TowerSellConfirm
 			else string.format(Strings.TowerSell, refund)
-		sellBtn.BackgroundColor3 = if confirming then Color3.fromRGB(220, 60, 60) else SELL
+		Kit.setColor(sellBtn, if confirming then "danger" else SELL)
 		local range = (part:GetAttribute("Range") :: number?) or def.range
 		ring.Size = Vector3.new(0.2, range * 2, range * 2)
 		ring.CFrame = CFrame.new(part.Position.X, part.Position.Y - part.Size.Y / 2 + 0.1, part.Position.Z)
@@ -176,6 +187,7 @@ function TowerPanel.start()
 		local hit = result and result.Instance
 		if hit and hit:GetAttribute("OwnerId") == player.UserId and not hit:GetAttribute("Sold") then
 			selected = hit :: BasePart
+			highlightFor(hit :: BasePart)
 			if renderConn == nil then
 				renderConn = game:GetService("RunService").RenderStepped:Connect(refresh)
 			end
@@ -190,6 +202,7 @@ function TowerPanel.start()
 	ended.OnClientEvent:Connect(function()
 		close()
 		ring:Destroy()
+		highlight:Destroy()
 		finished = true
 	end)
 end

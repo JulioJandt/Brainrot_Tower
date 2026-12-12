@@ -6,57 +6,26 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Strings = require(Shared:WaitForChild("Strings")) :: any
+local Theme = require(Shared:WaitForChild("Config"):WaitForChild("Theme")) :: any
+local Kit = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("Kit")) :: any
+local MatchFeedback = require(script.Parent:WaitForChild("Feedback")) :: any
 
 local Hud = {}
 
-local function makeLabel(parent: Instance, order: number, color: Color3): TextLabel
-	local label = Instance.new("TextLabel")
+local function makeLabel(parent: Instance, order: number, colorName: string): TextLabel
+	local label = Kit.label(parent, "", UDim2.new(1, 0, 0, Theme.MinButtonHeight - 12))
 	label.LayoutOrder = order
-	label.Size = UDim2.new(1, 0, 0, 44)
-	label.BackgroundColor3 = color
-	label.BackgroundTransparency = 0.2
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextScaled = true
-	label.Font = Enum.Font.GothamBold
-	label.Parent = parent
+	label.BackgroundTransparency = 0
+	label.BackgroundColor3 = Kit.themeColor(colorName)
 	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, Theme.CornerRadius)
 	corner.Parent = label
+	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Thickness = Theme.StrokeThickness
+	stroke.Color = Kit.themeColor("stroke")
+	stroke.Parent = label
 	return label
-end
-
-local function showEnd(gui: ScreenGui, info: any)
-	local won = type(info) == "table" and info.result == "vitoria"
-	local frame = Instance.new("Frame")
-	frame.AnchorPoint = Vector2.new(0.5, 0.5)
-	frame.Position = UDim2.fromScale(0.5, 0.5)
-	frame.Size = UDim2.fromOffset(420, 300)
-	frame.BackgroundColor3 = if won then Color3.fromRGB(60, 160, 90) else Color3.fromRGB(170, 70, 70)
-	frame.Parent = gui
-	local corner = Instance.new("UICorner")
-	corner.Parent = frame
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 8)
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	layout.VerticalAlignment = Enum.VerticalAlignment.Center
-	layout.Parent = frame
-
-	local function line(text: string, height: number)
-		local l = Instance.new("TextLabel")
-		l.Size = UDim2.new(0.9, 0, 0, height)
-		l.BackgroundTransparency = 1
-		l.TextColor3 = Color3.new(1, 1, 1)
-		l.TextScaled = true
-		l.Font = Enum.Font.GothamBlack
-		l.Text = text
-		l.Parent = frame
-	end
-	line(if won then Strings.Victory else Strings.Defeat, 80)
-	if won then
-		local stars = math.clamp(info.stars or 0, 0, 3)
-		line(string.rep(Strings.Star, stars) .. string.rep(Strings.NoStar, 3 - stars), 70)
-		line(`{Strings.DiamondsEarned} +{info.diamonds or 0}`, 60)
-	end
-	line(Strings.ReturningToLobby, 28)
 end
 
 -- Barra de vida do chefão no topo da tela + aviso grande quando ele entra.
@@ -66,11 +35,16 @@ local function setupBossBar(gui: ScreenGui): () -> ()
 	bar.AnchorPoint = Vector2.new(0.5, 0)
 	bar.Position = UDim2.new(0.5, 0, 0, 12)
 	bar.Size = UDim2.fromOffset(460, 50)
-	bar.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+	bar.BackgroundColor3 = Kit.themeColor("stroke")
 	bar.Visible = false
 	bar.Parent = gui
 	local barCorner = Instance.new("UICorner")
 	barCorner.Parent = bar
+	local barStroke = Instance.new("UIStroke")
+	barStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	barStroke.Thickness = Theme.StrokeThickness
+	barStroke.Color = Kit.themeColor("stroke")
+	barStroke.Parent = bar
 	local fill = Instance.new("Frame")
 	fill.Size = UDim2.fromScale(1, 1)
 	fill.BackgroundColor3 = Color3.fromRGB(230, 60, 60)
@@ -82,6 +56,7 @@ local function setupBossBar(gui: ScreenGui): () -> ()
 	nameLabel.BackgroundTransparency = 1
 	nameLabel.TextScaled = true
 	nameLabel.Font = Enum.Font.GothamBlack
+	nameLabel.TextStrokeTransparency = 0.2
 	nameLabel.TextColor3 = Color3.new(1, 1, 1)
 	nameLabel.ZIndex = 2
 	nameLabel.Parent = bar
@@ -161,16 +136,16 @@ function Hud.start()
 	gui.ResetOnSpawn = false
 	local panel = Instance.new("Frame")
 	panel.Position = UDim2.fromOffset(12, 12)
-	panel.Size = UDim2.fromOffset(240, 160)
+	panel.Size = UDim2.fromOffset(240, 3 * (Theme.MinButtonHeight - 12) + 12)
 	panel.BackgroundTransparency = 1
 	panel.Parent = gui
 	local layout = Instance.new("UIListLayout")
 	layout.Padding = UDim.new(0, 6)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = panel
-	local coins = makeLabel(panel, 1, Color3.fromRGB(200, 150, 20))
-	local base = makeLabel(panel, 2, Color3.fromRGB(190, 50, 70))
-	local wave = makeLabel(panel, 3, Color3.fromRGB(50, 110, 200))
+	local coins = makeLabel(panel, 1, "gold")
+	local base = makeLabel(panel, 2, "danger")
+	local wave = makeLabel(panel, 3, "primary")
 
 	local function refresh()
 		coins.Text = `{Strings.Coins} {player:GetAttribute("Coins") or 0}`
@@ -186,10 +161,11 @@ function Hud.start()
 	end
 	refresh()
 
+	MatchFeedback.start(coins)
 	local stopBossBar = setupBossBar(gui)
 	remote.OnClientEvent:Connect(function(info)
 		stopBossBar()
-		showEnd(gui, info)
+		MatchFeedback.showEnd(gui, info)
 	end)
 	gui.Parent = player:WaitForChild("PlayerGui")
 end

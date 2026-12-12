@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Strings = require(Shared:WaitForChild("Strings")) :: any
+local Kit = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("Kit")) :: any
 local GachaConfig = require(Shared:WaitForChild("Config"):WaitForChild("Gacha")) :: any
 local BrainrotsConfig = require(Shared:WaitForChild("Config"):WaitForChild("Brainrots")) :: any
 
@@ -30,6 +31,21 @@ local function newButton(parent: Instance, text: string, size: UDim2, color: Col
 	return b
 end
 
+-- Retrato do brainrot à esquerda do botão (ViewportFrame com o modelo); o texto fica à direita.
+local function addPortrait(button: TextButton, id: string, def: any, pos: UDim2, size: UDim2)
+	local models = ReplicatedStorage:FindFirstChild("TowerModels")
+	local p = Kit.portrait(
+		button,
+		models and models:FindFirstChild(id),
+		Color3.fromRGB(def.color.r, def.color.g, def.color.b)
+	)
+	p.Position = pos
+	p.Size = size
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, size.X.Offset + 8)
+	pad.Parent = button
+end
+
 local function rarityColor(rarity: string): Color3
 	local c = GachaConfig.Colors[rarity]
 	return Color3.fromRGB(c.r, c.g, c.b)
@@ -48,6 +64,7 @@ function TeamMenu.start()
 	gui.Name = "TeamMenu"
 	gui.DisplayOrder = 5
 	gui.ResetOnSpawn = false
+	Kit.skin(gui)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local hud = player:WaitForChild("PlayerGui"):WaitForChild("LobbyHud")
@@ -160,6 +177,9 @@ function TeamMenu.start()
 				if def then rarityColor(def.rarity) else Color3.fromRGB(70, 70, 100)
 			)
 			b.LayoutOrder = i
+			if def then
+				addPortrait(b, id, def, UDim2.fromOffset(4, 4), UDim2.fromOffset(52, 82))
+			end
 			b.Activated:Connect(function()
 				if id then
 					toggle(id)
@@ -185,6 +205,7 @@ function TeamMenu.start()
 				rarityColor(def.rarity)
 			)
 			btn.LayoutOrder = i
+			addPortrait(btn, b.id, def, UDim2.fromOffset(4, 4), UDim2.fromOffset(56, 56))
 			btn.BackgroundTransparency = if inTeam then 0.5 else 0
 			btn.Activated:Connect(function()
 				toggle(b.id)

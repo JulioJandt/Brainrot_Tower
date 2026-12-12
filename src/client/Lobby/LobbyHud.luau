@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Strings = require(Shared:WaitForChild("Strings")) :: any
+local Kit = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("Kit")) :: any
 local LobbyHudLogic = require(Shared:WaitForChild("LobbyHud")) :: any
 local GachaConfig = require(Shared:WaitForChild("Config"):WaitForChild("Gacha")) :: any
 
@@ -46,6 +47,7 @@ function LobbyHud.start()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "LobbyHud"
 	gui.ResetOnSpawn = false
+	Kit.skin(gui)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local openTeam = Instance.new("BindableEvent")

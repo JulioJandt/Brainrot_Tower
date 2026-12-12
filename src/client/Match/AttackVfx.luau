@@ -6,6 +6,8 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"):WaitForChild("Attacks")) :: any
+local Theme =
+	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Theme")) :: any
 
 local AttackVfx = {}
 
@@ -173,7 +175,31 @@ end
 
 -- Projétil: sai de `from`, chega em `to` e chama `onHit`.
 local function shot(from: Vector3, to: Vector3, color: Color3, size: number, dur: number, onHit: (() -> ())?)
-	fx(BALL, color, Vector3.one * size, CFrame.new(from), { Position = to }, dur)
+	local vfx = Theme.Vfx
+	local big = size * vfx.ProjectileScale
+	local tint = color
+	if ctx.level >= 3 then
+		-- nível 3: maior, mais dourado e com brilho no ponto de saída
+		big *= vfx.Level3Scale
+		tint = color:Lerp(
+			Color3.fromRGB(vfx.Level3Tint.r, vfx.Level3Tint.g, vfx.Level3Tint.b),
+			vfx.Level3TintAmount
+		)
+		blob(from, tint, big * 1.5, 0.25)
+	end
+	-- rastro: risco fino entre a saída e o alvo que some rápido
+	local len = (to - from).Magnitude
+	if len > 0.5 then
+		fx(
+			BLOCK,
+			tint,
+			Vector3.new(big * vfx.TrailThickness, big * vfx.TrailThickness, len),
+			CFrame.lookAt((from + to) / 2, to),
+			{ Transparency = 1, Size = Vector3.new(0.05, 0.05, len) },
+			dur + vfx.TrailSeconds
+		)
+	end
+	fx(BALL, tint, Vector3.one * big, CFrame.new(from), { Position = to }, dur)
 	if onHit then
 		later(dur, onHit)
 	end

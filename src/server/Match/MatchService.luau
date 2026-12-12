@@ -22,6 +22,9 @@ local Strings = require(Shared:WaitForChild("Strings")) :: any
 local EnemiesConfig = require(Shared:WaitForChild("Config"):WaitForChild("Enemies")) :: any
 local AttacksConfig = require(Shared:WaitForChild("Config"):WaitForChild("Attacks")) :: any
 local DataService = require(script.Parent.Parent:WaitForChild("Common"):WaitForChild("DataService")) :: any
+local TeleportHelper =
+	require(script.Parent.Parent:WaitForChild("Lobby"):WaitForChild("TeleportHelper")) :: any
+local Lighting = game:GetService("Lighting")
 
 local COLORS: { [string]: Color3 } = {
 	Grunt = Color3.fromRGB(90, 200, 90),
@@ -37,6 +40,48 @@ local function towerColor(id: string): Color3
 end
 
 local MatchService = {}
+
+local matchEnded = false
+local currentMap: { mapId: string, stage: number }? = nil
+local afterRequested: { [number]: boolean } = {}
+
+-- Iluminação própria do mapa (spec 015): ServerStorage.Maps.<mapa>.Lighting, se existir.
+-- Filhos Atmosphere/ColorCorrectionEffect/BloomEffect/Sky substituem os do Lighting; os atributos
+-- ClockTime/Brightness (número) e Ambient/OutdoorAmbient (Color3) da pasta são copiados.
+local LIGHTING_CLASSES = { "Atmosphere", "ColorCorrectionEffect", "BloomEffect", "Sky" }
+local function applyLighting(mapId: string)
+	local maps = ServerStorage:FindFirstChild("Maps")
+	local source = maps and maps:FindFirstChild(mapId)
+	local folder = source and source:FindFirstChild("Lighting")
+	if folder == nil then
+		return
+	end
+	for _, child in folder:GetChildren() do
+		for _, class in LIGHTING_CLASSES do
+			if child:IsA(class) then
+				for _, old in Lighting:GetChildren() do
+					if old.ClassName == child.ClassName then
+						old:Destroy()
+					end
+				end
+				child:Clone().Parent = Lighting
+				break
+			end
+		end
+	end
+	for _, name in { "ClockTime", "Brightness" } do
+		local v = folder:GetAttribute(name)
+		if type(v) == "number" then
+			(Lighting :: any)[name] = v
+		end
+	end
+	for _, name in { "Ambient", "OutdoorAmbient" } do
+		local v = folder:GetAttribute(name)
+		if typeof(v) == "Color3" then
+			(Lighting :: any)[name] = v
+		end
+	end
+end
 
 local state: any = nil
 local mapInfo: any = nil
@@ -418,6 +463,12 @@ local function handleEvent(ev: any)
 				Vector3.new(p.x, p.y + 1.5, p.z)
 			)
 		end
+		local spawned = models[e.uid]
+		if spawned and not spawned:GetAttribute("Boss") then
+			-- o cliente desenha a barra de vida e os números de dano a partir daqui
+			spawned:SetAttribute("HpMax", e.health)
+			spawned:SetAttribute("Hp", e.health)
+		end
 	elseif ev.kind == "kill" or ev.kind == "leak" then
 		if ev.kind == "kill" and type(ev.owner) == "number" then
 			kills[ev.owner] = (kills[ev.owner] or 0) + 1
@@ -443,9 +494,61 @@ local function handleEvent(ev: any)
 	end
 end
 
+local AFTER_COOLDOWN = 3 -- s antes de liberar outro pedido se o teleporte falhar
+local afterConnected = false
+
+-- Depois do fim: o jogador escolhe "Jogar de novo" (mesma fase, só ele) ou "Lobby".
+-- Conecta uma única vez; o flag só é limpo (após cooldown) se o teleporte falhar.
+local function connectAfterMatch()
+	if afterConnected then
+		return
+	end
+	afterConnected = true
+	local after = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("RequestAfterMatch") :: RemoteEvent
+	after.OnServerEvent:Connect(function(player: Player, action: any)
+		local cm = currentMap
+		if not matchEnded or cm == nil or afterRequested[player.UserId] then
+			return
+		end
+		if typeof(action) ~= "string" or (action ~= "replay" and action ~= "lobby") then
+			return
+		end
+		afterRequested[player.UserId] = true
+		local ok = if action == "replay"
+			then TeleportHelper.toMatch({ player }, cm.mapId, cm.stage, player.UserId)
+			else TeleportHelper.toLobby({ player })
+		if not ok then
+			task.delay(AFTER_COOLDOWN, function()
+				afterRequested[player.UserId] = nil
+			end)
+		end
+	end)
+end
+
+-- Jogadores que ainda não pediram "Jogar de novo"/"Lobby" (o retorno automático só leva estes).
+function MatchService.playersWithoutChoice(): { Player }
+	local list = {}
+	for _, p in Players:GetPlayers() do
+		if not afterRequested[p.UserId] then
+			table.insert(list, p)
+		end
+	end
+	return list
+end
+
 -- onEnd é chamado (uma vez) ReturnToLobbyDelay s depois da vitória/derrota.
 -- mapId/stageNumber já validados pelo Main.server; o mapa já foi copiado para Workspace.Map.
 function MatchService.start(mapId: string, stageNumber: number, onEnd: (() -> ())?)
+	currentMap = { mapId = mapId, stage = stageNumber }
+	applyLighting(mapId)
+	-- Modelos visuais para o cliente (torres nos retratos, inimigos no mundo); só neste modo.
+	for _, name in { "TowerModels", "EnemyModels" } do
+		local src = ServerStorage:FindFirstChild(name)
+		if src and ReplicatedStorage:FindFirstChild(name) == nil then
+			src:Clone().Parent = ReplicatedStorage
+		end
+	end
+	connectAfterMatch()
 	container = Instance.new("Folder")
 	container.Name = "MatchModels"
 	container.Parent = workspace
@@ -491,6 +594,7 @@ function MatchService.start(mapId: string, stageNumber: number, onEnd: (() -> ()
 			handleEvent(ev)
 			if ev.kind == "vitoria" or ev.kind == "derrota" then
 				ended = true
+				matchEnded = true
 				changedConn:Disconnect()
 				heartbeat:Disconnect()
 				publishHud(state)
@@ -519,6 +623,15 @@ function MatchService.start(mapId: string, stageNumber: number, onEnd: (() -> ()
 				setIfChanged(m, "Slowed", state.clock < e.slowUntil and e.stunUntil <= state.clock)
 				setIfChanged(m, "Stunned", state.clock < e.stunUntil)
 				setIfChanged(m, "Burning", #e.dots > 0)
+				local hp = math.max(0, math.ceil(e.health))
+				local sent = m:GetAttribute("Hp")
+				local max = m:GetAttribute("HpMax")
+				-- replica em passos de 1% da vida máxima (e sempre ao zerar)
+				if type(sent) == "number" and type(max) == "number" and sent ~= hp then
+					if hp == 0 or math.abs(sent - hp) >= max * 0.01 then
+						m:SetAttribute("Hp", hp)
+					end
+				end
 				if m:GetAttribute("Boss") then
 					m:SetAttribute("BossHealth", math.max(0, e.health))
 				end

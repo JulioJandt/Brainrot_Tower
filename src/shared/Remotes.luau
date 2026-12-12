@@ -22,6 +22,7 @@ local Remotes = {
 		"RequestUpgradeTower",
 		"RequestSellTower",
 		"TowerAttacks", -- servidor → todos: ataques do frame, agregados (spec 012)
+		"RequestAfterMatch", -- cliente → servidor: "replay" ou "lobby" depois do fim (spec 015)
 	} :: { string },
 	Functions = {} :: { string },
 }

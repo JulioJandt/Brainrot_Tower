@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Strings = require(Shared:WaitForChild("Strings")) :: any
+local Kit = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("Kit")) :: any
 local GachaConfig = require(Shared:WaitForChild("Config"):WaitForChild("Gacha")) :: any
 local BrainrotsConfig = require(Shared:WaitForChild("Config"):WaitForChild("Brainrots")) :: any
 
@@ -67,6 +68,7 @@ function GachaMenu.start()
 	gui.DisplayOrder = 5
 	gui.ResetOnSpawn = false
 	gui.Enabled = false
+	Kit.skin(gui)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local frame = Instance.new("Frame")

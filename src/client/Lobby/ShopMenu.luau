@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Strings = require(Shared:WaitForChild("Strings")) :: any
+local Kit = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("Kit")) :: any
 local Shop = require(Shared:WaitForChild("Shop")) :: any
 local GachaConfig = require(Shared:WaitForChild("Config"):WaitForChild("Gacha")) :: any
 
@@ -55,6 +56,7 @@ function ShopMenu.start()
 	gui.Name = "ShopMenu"
 	gui.DisplayOrder = 5
 	gui.ResetOnSpawn = false
+	Kit.skin(gui)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local column = player:WaitForChild("PlayerGui"):WaitForChild("LobbyHud"):WaitForChild("Column") :: Frame

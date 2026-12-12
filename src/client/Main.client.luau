@@ -16,6 +16,7 @@ if mode == "match" then
 	require(match:WaitForChild("TowerPanel")).start()
 	require(match:WaitForChild("Effects")).start()
 	require(match:WaitForChild("TowerAnimator")).start()
+	require(match:WaitForChild("EnemyVisuals")).start()
 else
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("LobbyHud")).start()
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("CapsuleController")).start()
@@ -27,6 +28,7 @@ else
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("QuickTravel")).start()
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("CaptainController")).start()
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("TutorialArrow")).start()
+	require(script.Parent:WaitForChild("Lobby"):WaitForChild("TeamStage")).start()
 end
 
 print(`[brainrot-td] cliente iniciado (modo {mode})`)

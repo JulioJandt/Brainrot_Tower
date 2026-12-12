@@ -41,6 +41,11 @@ if mode == "lobby" then
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("GachaService")).start()
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("MissionService")).start()
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("ShopService")).start()
+	-- palco do lobby (spec 015): o cliente precisa dos modelos das torres; só no lobby
+	local towerModels = ServerStorage:FindFirstChild("TowerModels")
+	if towerModels and ReplicatedStorage:FindFirstChild("TowerModels") == nil then
+		towerModels:Clone().Parent = ReplicatedStorage
+	end
 else
 	local config: { mapId: string, stage: number }? = nil
 
@@ -74,7 +79,11 @@ else
 			mapId,
 			stage,
 			function()
-				TeleportHelper.toLobby(Players:GetPlayers())
+				local leaving =
+					require(script.Parent:WaitForChild("Match"):WaitForChild("MatchService")).playersWithoutChoice()
+				if #leaving > 0 then
+					TeleportHelper.toLobby(leaving)
+				end
 			end
 		)
 		require(script.Parent:WaitForChild("Match"):WaitForChild("PlacementService")).start()

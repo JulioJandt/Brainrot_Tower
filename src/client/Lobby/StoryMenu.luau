@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Strings = require(Shared:WaitForChild("Strings")) :: any
+local Kit = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("Kit")) :: any
 local Progress = require(Shared:WaitForChild("Progress")) :: any
 local MapsConfig = require(Shared:WaitForChild("Config"):WaitForChild("Maps")) :: any
 local StagesConfig = require(Shared:WaitForChild("Config"):WaitForChild("Stages")) :: any
@@ -227,6 +228,7 @@ function StoryMenu.start()
 	end)
 	onProfile = rebuild
 	rebuild()
+	Kit.skin(gui)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	trigger.Touched:Connect(function(hit)

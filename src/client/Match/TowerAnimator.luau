@@ -51,9 +51,28 @@ local function track(model: Instance)
 		lastYaw = 0,
 		lastRoll = 0,
 	}
+	-- sombra circular no chão (some junto com o modelo; fica no Workspace, fora de MatchModels)
+	local extents = model:GetExtentsSize()
+	local diameter = math.clamp(math.max(extents.X, extents.Z) * 1.1, 2, 7)
+	local shadow = Instance.new("Part")
+	shadow.Name = "TowerShadow"
+	shadow.Shape = Enum.PartType.Cylinder
+	shadow.Anchored = true
+	shadow.CanCollide = false
+	shadow.CanQuery = false
+	shadow.CanTouch = false
+	shadow.CastShadow = false
+	shadow.Color = Color3.fromRGB(0, 0, 0)
+	shadow.Transparency = 0.6
+	shadow.Material = Enum.Material.SmoothPlastic
+	shadow.Size = Vector3.new(0.1, diameter, diameter)
+	shadow.CFrame = CFrame.new(pivot.Position.X, pivot.Position.Y + 0.08, pivot.Position.Z)
+		* CFrame.Angles(0, 0, math.rad(90))
+	shadow.Parent = workspace
 	tracked[model] = t
 	byUid[uid] = t
 	model.Destroying:Connect(function()
+		shadow:Destroy()
 		tracked[model] = nil
 		if byUid[uid] == t then
 			byUid[uid] = nil
@@ -87,6 +106,8 @@ local function update(t: Tracked, now: number)
 		offset += Vector3.new(0, 1.5 + 0.5 * math.sin(now * 2.4 + t.phase), 0)
 	end
 	roll = sway * 0.05
+	-- respirar: sobe e desce de leve (idle)
+	offset += Vector3.new(0, 0.12 * math.sin(now * 3 + t.phase), 0)
 
 	local flight = t.flight
 	if flight then

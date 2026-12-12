@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Strings = require(Shared:WaitForChild("Strings")) :: any
+local Kit = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("Kit")) :: any
 local Missions = require(Shared:WaitForChild("Missions")) :: any
 local MissionsConfig = require(Shared:WaitForChild("Config"):WaitForChild("Missions")) :: any
 
@@ -65,6 +66,7 @@ function MissionsMenu.start()
 	gui.Name = "MissionsMenu"
 	gui.DisplayOrder = 5
 	gui.ResetOnSpawn = false
+	Kit.skin(gui)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local frame = Instance.new("Frame")

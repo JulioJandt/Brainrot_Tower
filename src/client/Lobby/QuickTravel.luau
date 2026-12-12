@@ -19,17 +19,8 @@ function QuickTravel.start()
 	btn.LayoutOrder = 2
 	btn.BackgroundColor3 = Color3.fromRGB(160, 60, 230)
 	btn.TextColor3 = Color3.new(1, 1, 1)
-	btn.Font = Enum.Font.FredokaOne
 	btn.TextScaled = true
-	btn.AutoButtonColor = true
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 14)
-	corner.Parent = btn
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 3
-	stroke.Color = Color3.fromRGB(255, 255, 255)
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Parent = btn
+	-- visual (canto, contorno, gradiente, toque) vem do Kit.skin da LobbyHud
 	btn.Parent = column
 
 	local function fit()
