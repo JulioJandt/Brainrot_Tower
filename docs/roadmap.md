@@ -17,9 +17,16 @@ Cada item vira uma spec. Público principal: crianças de 7 a 12 anos. A ordem g
 | 011 | Colocar torres em qualquer lugar + lugares altos para brainrots aéreos ✅ | liberdade e estratégia |
 | 012 | Ataques temáticos por brainrot (3 níveis: tsunami, sobrevoo bombardeiro...) + animações ✅ | diversão e vontade de melhorar |
 | 013 | Modelagem 3D caprichada dos 14 brainrots (visual fiel aos memes, §5 atualizada) | apelo visual |
-| 014 | Lançamento: ícone, thumbnails, analytics de funil, badges | descoberta |
-| 015 | Gamepasses extras (2x velocidade, VIP) | mais receita |
-| 016 | Dev products extras (reviver base) | receita recorrente |
-| 017 | Eventos de fim de semana, códigos | retenção de longo prazo |
+| 014 | Modo Infinito + Desafio do Dia + Ranking no lobby | jogar todo dia depois da história |
+| 015 | Índice de coleção (prêmio por completar), login diário de 7 dias, códigos | retenção barata |
+| 016 | Lançamento (beta): ícone, thumbnails, analytics de funil, badges | descoberta + dados reais |
+| 017 | Traços (roleta de bônus, ganhos jogando) + Evolução de brainrot (materiais do Desafio/Infinito) | progressão longa |
+| 018 | Raids co-op: chefão gigante semanal para 4 amigos, brainrot exclusivo | jogar com amigos |
+| 019 | Passe de Temporada (trilha grátis + premium) com missões semanais | receita recorrente |
+| 020 | Gamepasses extras (2x velocidade, VIP, +1 slot no time) | mais receita |
+| 021 | Dev products extras (reviver base) | receita recorrente |
+| 022 | Eventos de fim de semana e de temporada (Natal, férias) com brainrot limitado | picos de jogadores |
+
+Fora de cogitação: troca entre jogadores (público infantil, golpes).
 
 Métricas a acompanhar depois do lançamento (Creator Hub → Analytics): retenção D1 e D7, tempo de sessão, conversão de pagantes e ARPDAU.
