@@ -28,7 +28,6 @@ else
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("QuickTravel")).start()
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("CaptainController")).start()
 	require(script.Parent:WaitForChild("Lobby"):WaitForChild("TutorialArrow")).start()
-	require(script.Parent:WaitForChild("Lobby"):WaitForChild("TeamStage")).start()
 end
 
 print(`[brainrot-td] cliente iniciado (modo {mode})`)

@@ -59,10 +59,7 @@ O servidor grava o atributo `Status` (ex.: "2/4 · 12 s") em cada `CapsuleN`; o 
   - filhos `Atmosphere`, `ColorCorrectionEffect`, `BloomEffect` e `Sky`: o clone substitui o efeito da mesma classe que já estava no `Lighting`;
   - atributos da pasta `ClockTime` e `Brightness` (número), `Ambient` e `OutdoorAmbient` (Color3): copiados para o `Lighting`.
   - Sem a pasta, nada muda.
-- Palco do lobby: `Workspace.Lobby.TeamStage` com Parts `Slot1`, `Slot2` (centro, mais alto) e `Slot3` (atributo `Slot` = 1..3). São cilindros deitados, com o eixo X para cima.
-  - No lobby o servidor copia `ServerStorage.TowerModels` para `ReplicatedStorage.TowerModels` (só no lobby).
-  - O cliente (`Lobby/TeamStage`) põe os 3 primeiros brainrots do "Meu Time" sobre os slots, no topo do cilindro (`Position.Y + Size.X/2`), girando devagar, e atualiza quando o time muda.
-  - Sem `TeamStage`, `Slot` ou modelos: não faz nada.
+- No lobby o servidor copia `ServerStorage.TowerModels` para `ReplicatedStorage.TowerModels` (retratos do HUD "Meu Time"). O palco do lobby foi removido a pedido do dono (2026-12-12).
 - Atributos dos inimigos comuns em `Workspace.MatchModels`: `HpMax` e `Hp`, só de leitura para o cliente (barra de vida e números de dano).
 - Remote `RequestAfterMatch("replay" | "lobby")`: só vale depois do fim da partida, uma vez por jogador. "replay" leva só o jogador para a mesma fase.
 - Cores, tamanhos e limites da interface: `src/shared/Config/Theme.luau`. UI nova usa `src/client/Ui/Kit.luau`.
