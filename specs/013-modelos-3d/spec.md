@@ -1,6 +1,6 @@
 # 013 — Modelos 3D dos brainrots fiéis aos memes
 
-Status: aprovada
+Status: concluída
 Constituição relevante: §5 (atualizada em 2026-12-10: visual fiel ao meme, nomes-paródia), §1
 
 ## Objetivo
@@ -58,10 +58,10 @@ o id interno não muda (inventário salvo continua valendo). Mesmo tipo de ataqu
   - teste: o dano por segundo dela no nível 1 é o maior de todos os 14 (a Girafina, Secreta, acerta todos e segue útil em área).
 
 ## Tarefas
-- [~] T-1 (Claude via MCP) Gerar e montar os 14 modelos — feitos os 6 com meme (Tralelito, Jacarelli, Chantilina, Cafezini, Tamboreli, Bananeli); faltam os 8 sem meme; trocar em `ServerStorage.TowerModels` (guardar os antigos em `ServerStorage.TowerModelsOld` até a aprovação)
-- [ ] T-2 (Claude via MCP) Capturas de cada modelo e partida de teste com todos
-- [ ] T-4 (implementer) Nomes novos, vfx dos 8 com tema novo (`Config/Attacks`, `AttackVfx` STYLES) e números da Vaquina (`Config/Brainrots`, `Config/Attacks`); ajustar testes que citam os nomes antigos
-- [ ] T-3 Limpar as gerações soltas no Workspace; salvar o place
+- [x] T-1 (Claude via MCP) Gerar e montar os 14 modelos (8 novos em 2026-12-11; refeitos tigre e capivara, que vieram sem textura); trocar em `ServerStorage.TowerModels` (guardar os antigos em `ServerStorage.TowerModelsOld` até a aprovação)
+- [x] T-2 (Claude via MCP) Capturas de cada modelo e partida de teste com todos
+- [x] T-4 (implementer) Nomes novos, vfx dos 8 com tema novo (`Config/Attacks`, `AttackVfx` STYLES) e números da Vaquina (`Config/Brainrots`, `Config/Attacks`); ajustar testes que citam os nomes antigos
+- [x] T-3 Limpar as gerações soltas no Workspace; salvar o place
 
 ## Fora de escopo
 Animações com rig/esqueleto, sons novos, mudar ids internos.

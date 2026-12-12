@@ -110,7 +110,7 @@ H.describe("LobbyHud", function()
 		p.team = { "Pipoquini" }
 		local slot: any = LobbyHud.view(p).team[1]
 		H.expect(slot.id).toBe("Pipoquini")
-		H.expect(slot.name).toBe("Pipoquini Estoura")
+		H.expect(slot.name).toBe("Gansini Bombini")
 		H.expect(slot.rarity).toBe("Comum")
 		H.expect(slot.level).toBe(4)
 		H.expect(slot.color).toEqual({ r = 255, g = 230, b = 120 })

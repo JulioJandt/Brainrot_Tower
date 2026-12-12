@@ -85,6 +85,22 @@ H.describe("Brainrots", function()
 		H.expect((Brainrots.stats("Tralelito", -3) :: any).damage).toBeCloseTo(base)
 	end)
 
+	H.it("013 AC-7 Vaquina Saturnina (Dragonelli) tem o maior dano por segundo no nível 1", function()
+		local v = Config.Dragonelli
+		H.expect(v.name).toBe("Vaquina Saturnina")
+		H.expect(v.rarity).toBe("Lendário")
+		H.expect(v.cost).toBe(900)
+		H.expect(v.damage).toBe(380)
+		H.expect(v.range).toBe(30)
+		H.expect(v.cooldown).toBe(1.2)
+		local vDps = v.damage / v.cooldown
+		for id, d in Config do
+			if id ~= "Dragonelli" then
+				H.expect(vDps > d.damage / d.cooldown).toBe(true)
+			end
+		end
+	end)
+
 	H.it("migração: ids antigos de torre viram o inicial, sem repetidos", function()
 		local p = Profile.migrate({
 			version = 1,

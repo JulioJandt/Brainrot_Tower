@@ -496,18 +496,18 @@ local STYLES: { [string]: Style } = {
 	jato_agua = { style = "shot", color = C(90, 190, 255), size = 0.9 },
 	bolhas = { style = "shot", color = C(190, 235, 255), size = 1.4 },
 	tsunami = { style = "wave", color = C(40, 120, 255), size = 6 },
-	pipoca = { style = "shot", color = C(255, 245, 200), size = 0.9 },
-	pipoca_explosiva = { style = "splash", color = C(255, 235, 140), size = 1 },
-	chuva_pipoca = { style = "rain", color = C(255, 245, 190), size = 1 },
+	ovo_bomba = { style = "shot", color = C(255, 250, 225), size = 0.9 },
+	ovo_explosivo = { style = "splash", color = C(255, 235, 170), size = 1 },
+	chuva_ovos = { style = "rain", color = C(255, 250, 215), size = 1 },
 	chute = { style = "melee", color = C(205, 140, 95) },
 	chute_duplo = { style = "pair", color = C(205, 140, 95) },
 	pisao = { style = "ring", color = C(200, 150, 100) },
 	banana = { style = "shot", color = C(255, 225, 60), size = 1.1 },
 	bumerangue = { style = "pair", color = C(255, 225, 60) },
 	casca = { style = "pool", color = C(255, 235, 90) },
-	gelatina = { style = "shot", color = C(255, 120, 190), size = 1.2 },
-	gelatina_quica = { style = "chain", color = C(255, 120, 190) },
-	poca_gelatina = { style = "pool", color = C(255, 100, 180) },
+	pneu = { style = "shot", color = C(70, 90, 50), size = 1.2 },
+	pneu_quica = { style = "chain", color = C(80, 110, 55) },
+	poca_lodo = { style = "pool", color = C(95, 120, 45) },
 	mordida = { style = "melee", color = C(90, 210, 120) },
 	rabada = { style = "ring", color = C(90, 210, 120) },
 	bombardeiro = { style = "bomber", color = C(70, 70, 90) },
@@ -520,19 +520,19 @@ local STYLES: { [string]: Style } = {
 	bola_neve = { style = "shot", color = C(245, 250, 255), size = 1.2 },
 	estilhaco = { style = "splash", color = C(150, 225, 255), size = 1 },
 	congelar = { style = "pool", color = C(140, 225, 255) },
-	bola_sorvete = { style = "shot", color = C(255, 190, 220), size = 1.3 },
-	tres_bolas = { style = "rain", color = C(255, 190, 220), size = 1.4 },
-	avalanche = { style = "rain", color = C(255, 235, 245), size = 2 },
+	coco = { style = "shot", color = C(140, 95, 60), size = 1.3 },
+	tres_cocos = { style = "rain", color = C(140, 95, 60), size = 1.4 },
+	avalanche_cocos = { style = "rain", color = C(165, 120, 80), size = 2 },
 	giro = { style = "shot", color = C(250, 250, 255), size = 1.2 },
 	giro_duplo = { style = "shot", color = C(250, 250, 255), size = 1.2 },
 	tornado = { style = "pulses", color = C(245, 240, 255) },
-	pizza_fogo = { style = "shot", color = C(255, 140, 50), size = 1.4 },
-	pizza_flamejante = { style = "splash", color = C(255, 100, 40), size = 1.5 },
-	bafo_fogo = { style = "flames", color = C(255, 120, 30), size = 4 },
-	patada = { style = "melee", color = C(255, 200, 60) },
-	patada_dupla = { style = "pair", color = C(255, 200, 60) },
-	bote_lasanha = { style = "chain", color = C(255, 190, 60) },
-	raio = { style = "bolts", size = 0.8 },
+	meteoro_cosmico = { style = "shot", color = C(150, 90, 255), size = 1.4 },
+	meteoro_grande = { style = "splash", color = C(120, 80, 255), size = 1.5 },
+	raio_cosmico = { style = "flames", color = C(170, 100, 255), size = 4 },
+	fruta = { style = "melee", color = C(255, 140, 60) },
+	fruta_dupla = { style = "pair", color = C(255, 90, 90) },
+	corrente_frutas = { style = "chain", color = C(255, 170, 50) },
+	raio_estelar = { style = "bolts", size = 0.8 },
 	prisma = { style = "bolts", size = 1 },
 	supernova = { style = "nova", size = 1.2 },
 }
@@ -580,7 +580,7 @@ end
 RUN.rain = function(a, s, kit)
 	local c = s.color
 	local target = hitAt(a, 1)
-	rain(target, c, kit.radius or 6, if a.vfx == "tres_bolas" then 3 else 8, s.size or 1)
+	rain(target, c, kit.radius or 6, if a.vfx == "tres_cocos" then 3 else 8, s.size or 1)
 end
 
 RUN.pool = function(a, s, kit)

@@ -525,20 +525,20 @@ H.describe("Match ataques (012 AC-3)", function()
 		H.expect(boss.stunUntil - m.clock).toBeCloseTo(0.5, 1e-9)
 	end)
 
-	H.it("AC-3 dano por segundo soma ao longo do tempo (Dragonelli nv3: 20/s por 3 s = 60)", function()
+	H.it("AC-3 dano por segundo soma ao longo do tempo (Dragonelli nv3: 60/s por 3 s = 180)", function()
 		local m = arena()
 		place(m, "Dragonelli", 12, 6, 3)
 		local e = foe(m, "Tank", 12)
 		fireOnce(m, 0.1)
 		local h0 = e.health
 		Match.step(m, 0.5)
-		H.expect(e.health).toBeCloseTo(h0 - 10, 1e-6) -- 0.5 s × 20
+		H.expect(e.health).toBeCloseTo(h0 - 30, 1e-6) -- 0.5 s × 60
 		for _ = 1, 5 do
 			Match.step(m, 0.5)
 		end
-		H.expect(e.health).toBeCloseTo(h0 - 60, 1e-6) -- 3 s no total, sem passar disso
+		H.expect(e.health).toBeCloseTo(h0 - 180, 1e-6) -- 3 s no total, sem passar disso
 		Match.step(m, 0.5)
-		H.expect(e.health).toBeCloseTo(h0 - 60, 1e-6) -- efeito acabou
+		H.expect(e.health).toBeCloseTo(h0 - 180, 1e-6) -- efeito acabou
 	end)
 
 	H.it("AC-3 dot que mata dá a recompensa do inimigo ao dono, uma vez só", function()
@@ -546,7 +546,7 @@ H.describe("Match ataques (012 AC-3)", function()
 		place(m, "Dragonelli", 12, 6, 3)
 		local e = foe(m, "Tank", 12)
 		fireOnce(m, 0.1)
-		e.health = 25 -- dot de 20/s: morre no 3º passo de 0.5 s
+		e.health = 70 -- dot de 60/s: morre no 3º passo de 0.5 s
 		local coins0 = m.coins[1]
 		Match.step(m, 0.5)
 		Match.step(m, 0.5)
