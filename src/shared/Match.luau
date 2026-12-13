@@ -9,6 +9,7 @@ local Economy = require("./Economy")
 local Enemies = require("./Config/Enemies")
 local Path = require("./Path")
 local Placement = require("./Placement")
+local Targeting = require("./Targeting")
 local PlacementConfig = require("./Config/Placement")
 local Upgrades = require("./Upgrades")
 
@@ -27,8 +28,11 @@ export type EnemyState = {
 	slowFactor: number,
 	stunUntil: number,
 	dots: { Dot },
+	hidden: boolean?,
+	flying: boolean?,
+	armor: number?,
 }
-export type Dot = { key: string, dps: number, untilTime: number, owner: number }
+export type Dot = { key: string, dps: number, untilTime: number, owner: number, tower: number }
 export type TowerState = {
 	id: number, -- id numérico da torre (sequencial)
 	air: boolean,
@@ -38,6 +42,8 @@ export type TowerState = {
 	spent: number, -- moedas gastas (colocação + melhorias)
 	owner: number,
 	cooldown: number,
+	targeting: string, -- "primeiro" | "ultimo" | "forte" | "perto" (spec 016)
+	damageDealt: number,
 	pos: Path.Vec,
 	range: number,
 }
@@ -73,6 +79,10 @@ export type State = {
 	queueIndex: number,
 	coins: { [number]: number },
 	nextUid: number,
+	speed: number, -- 1 ou 2 (votada)
+	skipVotes: { [number]: boolean },
+	speedVotes: { [number]: number },
+	damageDealt: { [number]: number }, -- por jogador
 }
 
 local Match = {}
@@ -99,6 +109,10 @@ function Match.new(waypoints: { Path.Vec }, second: any?, third: any?): State
 		queueIndex = 1,
 		coins = {},
 		nextUid = 1,
+		speed = 1,
+		skipVotes = {},
+		speedVotes = {},
+		damageDealt = {},
 	}
 end
 
@@ -130,6 +144,9 @@ function Match.placeAt(
 	if type(x) ~= "number" or type(z) ~= "number" then
 		return nil, "fora-do-mapa"
 	end
+	if Match.countOf(m, playerId, def.id) >= Match.limitOf(def) then
+		return nil, "limite"
+	end
 	local ok, reason = Placement.validate({ x = x, z = z }, def.placement, map, m.towers)
 	if not ok then
 		return nil, reason
@@ -150,10 +167,150 @@ function Match.placeAt(
 		spent = def.cost,
 		owner = playerId,
 		cooldown = 0,
+		targeting = "primeiro",
+		damageDealt = 0,
 		pos = { x = x, y = Placement.heightAt(x, z, def.placement, map), z = z },
 		range = Match.rangeOf(def, air, level or 1, 1),
 	}
 	return id, nil
+end
+
+-- Limite de cópias do mesmo brainrot por jogador (spec 016): por id, senão pela raridade.
+function Match.limitOf(def: BrainrotsConfig.BrainrotDef): number
+	return PlacementConfig.LimitById[def.id]
+		or PlacementConfig.Limits[def.rarity]
+		or PlacementConfig.DefaultLimit
+end
+
+-- Quantas cópias deste brainrot o jogador já tem em campo.
+function Match.countOf(m: State, playerId: number, towerId: string): number
+	local n = 0
+	for _, t in m.towers do
+		if t.owner == playerId and t.towerId == towerId then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Muda o modo de alvo da torre. Só o dono; modo inválido é recusado.
+function Match.setTargeting(m: State, playerId: number, id: any, mode: any): (boolean, string?)
+	local t = if type(id) == "number" then m.towers[id] else nil
+	if t == nil then
+		return false, "slot-vazio"
+	end
+	if t.owner ~= playerId then
+		return false, "nao-e-dono"
+	end
+	if type(mode) ~= "string" or not Targeting.isMode(mode) then
+		return false, "modo-invalido"
+	end
+	t.targeting = mode
+	return true, nil
+end
+
+local function playerCount(m: State): number
+	local n = 0
+	for _ in m.coins do
+		n += 1
+	end
+	return n
+end
+
+local function countVotes(m: State, votes: { [number]: any }, want: any): number
+	local n = 0
+	for pid in m.coins do
+		if votes[pid] == want then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Moedas que cada jogador ganha ao pular a espera depois da onda atual.
+function Match.skipBonus(m: State): number
+	return WavesConfig.SkipBonusBase + WavesConfig.SkipBonusPerWave * m.wave
+end
+
+-- Voto para pular a espera entre ondas. Com a maioria, a próxima onda começa já e cada jogador
+-- ganha o bônus. Devolve (ok, motivo, pulou).
+function Match.voteSkip(m: State, playerId: number): (boolean, string?, boolean)
+	if m.status ~= "intermissao" or m.wave < 1 or m.wave >= Waves.count(m.stage.waves) then
+		return false, "nao-pode-pular", false
+	end
+	if m.coins[playerId] == nil then
+		return false, "fora-da-partida", false
+	end
+	if m.skipVotes[playerId] then
+		return false, "ja-votou", false
+	end
+	m.skipVotes[playerId] = true
+	if countVotes(m, m.skipVotes, true) * 2 > playerCount(m) then
+		local bonus = Match.skipBonus(m)
+		for pid in m.coins do
+			m.coins[pid] += bonus
+		end
+		m.timer = 0
+		return true, nil, true
+	end
+	return true, nil, false
+end
+
+-- Jogador saiu: remove seus votos e moedas e reavalia a maioria (pular e velocidade).
+function Match.removePlayer(m: State, playerId: number)
+	m.coins[playerId] = nil
+	m.skipVotes[playerId] = nil
+	m.speedVotes[playerId] = nil
+	local total = playerCount(m)
+	if total == 0 then
+		return
+	end
+	m.speed = if countVotes(m, m.speedVotes, 2) * 2 > total then 2 else 1
+	if
+		m.status == "intermissao"
+		and m.wave >= 1
+		and m.wave < Waves.count(m.stage.waves)
+		and countVotes(m, m.skipVotes, true) * 2 > total
+	then
+		local bonus = Match.skipBonus(m)
+		for pid in m.coins do
+			m.coins[pid] += bonus
+		end
+		m.timer = 0
+	end
+end
+
+-- Voto de velocidade (1 ou 2). A velocidade passa a 2 com a maioria votando 2; senão 1.
+function Match.voteSpeed(m: State, playerId: number, speed: any): (boolean, string?)
+	if speed ~= 1 and speed ~= 2 then
+		return false, "velocidade-invalida"
+	end
+	if m.status == "vitoria" or m.status == "derrota" then
+		return false, "partida-encerrada"
+	end
+	if m.coins[playerId] == nil then
+		return false, "fora-da-partida"
+	end
+	m.speedVotes[playerId] = speed
+	m.speed = if countVotes(m, m.speedVotes, 2) * 2 > playerCount(m) then 2 else 1
+	return true, nil
+end
+
+-- As (até) n torres do jogador que mais causaram dano, em ordem: { {towerId, damage} }.
+function Match.topTowers(m: State, playerId: number, n: number): { { towerId: string, damage: number } }
+	local list: { { towerId: string, damage: number } } = {}
+	for _, t in m.towers do
+		if t.owner == playerId and t.damageDealt > 0 then
+			table.insert(list, { towerId = t.towerId, damage = t.damageDealt })
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.damage > b.damage
+	end)
+	while #list > n do
+		table.remove(list)
+	end
+	return list
 end
 
 -- Alcance final: nível da coleção + nível da partida + bônus aéreo.
@@ -261,13 +418,29 @@ local function applyEffects(
 			end
 		end
 		if not found then
-			table.insert(e.dots, { key = key, dps = dot.dps, untilTime = untilTime, owner = owner })
+			table.insert(
+				e.dots,
+				{ key = key, dps = dot.dps, untilTime = untilTime, owner = owner, tower = towerUid }
+			)
 		end
+	end
+end
+
+-- Soma o dano realmente causado (vida perdida) à torre e ao jogador (spec 016).
+local function record(m: State, playerId: number, towerUid: number?, amount: number)
+	if amount <= 0 then
+		return
+	end
+	m.damageDealt[playerId] = (m.damageDealt[playerId] or 0) + amount
+	local t = if towerUid then m.towers[towerUid] else nil
+	if t then
+		t.damageDealt += amount
 	end
 end
 
 local function startWave(m: State)
 	m.wave += 1
+	table.clear(m.skipVotes)
 	m.status = "onda"
 	m.queue = Waves.build(m.wave, m.stage.waves)
 	m.queueIndex = 1
@@ -308,6 +481,9 @@ function Match.step(m: State, dt: number): { Event }
 			slowFactor = 1,
 			stunUntil = 0,
 			dots = {},
+			hidden = def.hidden,
+			flying = def.flying,
+			armor = def.armor,
 		}
 		m.nextUid += 1
 		table.insert(m.enemies, e)
@@ -336,8 +512,10 @@ function Match.step(m: State, dt: number): { Event }
 			for _, d in e.dots do
 				if e.health > 0 then
 					local active = math.max(0, math.min(dt, d.untilTime - (m.clock - dt)))
+					local before = e.health
 					local newHealth, died = Combat.applyDamage(e.health, d.dps * active)
 					e.health = newHealth
+					record(m, d.owner, d.tower, before - newHealth)
 					if died then
 						m.coins[d.owner] = (m.coins[d.owner] or 0) + Economy.reward(e.id)
 						table.insert(events, { kind = "kill", enemy = e, owner = d.owner })
@@ -357,18 +535,30 @@ function Match.step(m: State, dt: number): { Event }
 		if t.cooldown <= 0 then
 			local stats = Upgrades.stats(Brainrots.get(t.towerId) :: any, t.brLevel, t.level)
 			local kit = Attacks.kit(t.towerId, t.level)
-			local hits =
-				Attacks.resolve({ pos = t.pos, range = t.range, damage = stats.damage }, m.enemies, kit)
+			local def = Brainrots.get(t.towerId) :: any
+			local strikes = (kit.hits or 1) * (kit.pulses or 1)
+			local hits = Attacks.resolve({
+				pos = t.pos,
+				range = t.range,
+				damage = stats.damage,
+				mode = t.targeting,
+				level = t.level,
+				detectLevel = def.detectLevel,
+				hitsAir = t.air or def.hitsAir == true,
+			}, m.enemies, kit)
 			if #hits > 0 then
-				t.cooldown = stats.cooldown
+				t.cooldown += stats.cooldown
 				table.insert(events, { kind = "shot", tower = t, enemy = hits[1].enemy })
 				local positions: { AttackHit } = {}
 				for _, h in hits do
 					local e = h.enemy
 					table.insert(positions, { pos = { x = e.pos.x, y = e.pos.y, z = e.pos.z } })
 					if e.health > 0 then
-						local newHealth, died = Combat.applyDamage(e.health, h.damage)
+						local before = e.health
+						local newHealth, died =
+							Combat.applyDamage(e.health, Combat.mitigate(h.damage, e.armor, strikes))
 						e.health = newHealth
+						record(m, t.owner, t.id, before - newHealth)
 						applyEffects(m, e, kit, t.owner, t.id)
 						if died then
 							m.coins[t.owner] = (m.coins[t.owner] or 0) + Economy.reward(e.id)
@@ -400,10 +590,12 @@ function Match.step(m: State, dt: number): { Event }
 
 	if m.baseHealth <= 0 then
 		m.status = "derrota"
+		m.speed = 1
 		table.insert(events, { kind = "derrota" })
 	elseif m.queueIndex > #m.queue and #m.enemies == 0 then
 		if m.wave >= Waves.count(m.stage.waves) then
 			m.status = "vitoria"
+			m.speed = 1
 			table.insert(events, { kind = "vitoria" })
 		else
 			m.status = "intermissao"

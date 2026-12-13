@@ -161,6 +161,54 @@ function Hud.start()
 	end
 	refresh()
 
+	-- Botões de velocidade 2x e pular a espera (spec 016); o servidor decide pelos votos.
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local speedRemote = remotes:WaitForChild("RequestSpeed") :: RemoteEvent
+	local skipRemote = remotes:WaitForChild("RequestSkipWave") :: RemoteEvent
+	local actions = Instance.new("Frame")
+	actions.AnchorPoint = Vector2.new(1, 0)
+	actions.Position = UDim2.new(1, -12, 0, 12)
+	actions.Size = UDim2.fromOffset(230, 2 * Theme.MinButtonHeight + 8)
+	actions.BackgroundTransparency = 1
+	actions.Parent = gui
+	local actionsLayout = Instance.new("UIListLayout")
+	actionsLayout.Padding = UDim.new(0, 8)
+	actionsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	actionsLayout.Parent = actions
+	local speedBtn =
+		Kit.button(actions, Strings.SpeedButton, "primary", UDim2.new(1, 0, 0, Theme.MinButtonHeight))
+	speedBtn.LayoutOrder = 1
+	local skipBtn = Kit.button(actions, "", "gold", UDim2.new(1, 0, 0, Theme.MinButtonHeight))
+	skipBtn.LayoutOrder = 2
+	local function votesText(votes: number): string
+		local total = (workspace:GetAttribute("PlayerCount") :: number?) or 1
+		return if total > 1 then ` {string.format(Strings.Votes, votes, total)}` else ""
+	end
+	local function refreshActions()
+		local fast = ((workspace:GetAttribute("MatchSpeed") :: number?) or 1) >= 2
+		speedBtn.Text = (if fast then Strings.SpeedButtonOn else Strings.SpeedButton)
+			.. votesText((workspace:GetAttribute("SpeedVotes") :: number?) or 0)
+		Kit.setColor(speedBtn, if fast then "success" else "primary")
+		local can = workspace:GetAttribute("CanSkip") == true
+		skipBtn.Visible = can
+		skipBtn.Text = string.format(
+			Strings.SkipButton,
+			(workspace:GetAttribute("SkipBonus") :: number?) or 0
+		) .. votesText((workspace:GetAttribute("SkipVotes") :: number?) or 0)
+	end
+	for _, name in { "MatchSpeed", "SpeedVotes", "CanSkip", "SkipBonus", "SkipVotes", "PlayerCount" } do
+		workspace:GetAttributeChangedSignal(name):Connect(refreshActions)
+	end
+	refreshActions()
+	local wantsFast = false -- o voto é do jogador: alterna entre 2x e 1x
+	speedBtn.Activated:Connect(function()
+		wantsFast = not wantsFast
+		speedRemote:FireServer(if wantsFast then 2 else 1)
+	end)
+	skipBtn.Activated:Connect(function()
+		skipRemote:FireServer()
+	end)
+
 	MatchFeedback.start(coins)
 	local stopBossBar = setupBossBar(gui)
 	remote.OnClientEvent:Connect(function(info)

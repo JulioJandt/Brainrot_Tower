@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Strings = require(Shared:WaitForChild("Strings")) :: any
 local Theme = require(Shared:WaitForChild("Config"):WaitForChild("Theme")) :: any
 local Towers = require(Shared:WaitForChild("Config"):WaitForChild("Brainrots")) :: any
+local PlacementConfig = require(Shared:WaitForChild("Config"):WaitForChild("Placement")) :: any
 local PlacementController = require(script.Parent:WaitForChild("PlacementController")) :: any
 local Kit = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("Kit")) :: any
 
@@ -18,7 +19,15 @@ local CARD_W = 104
 local CARD_H = 116
 local GAP = 8
 
-type Card = { button: TextButton, stroke: UIStroke, price: TextLabel, cost: number, rarity: string }
+type Card = {
+	button: TextButton,
+	stroke: UIStroke,
+	price: TextLabel,
+	count: TextLabel,
+	cost: number,
+	rarity: string,
+	limit: number,
+}
 
 local TowerBar = {}
 
@@ -45,7 +54,11 @@ function TowerBar.start()
 	local function refreshCards()
 		local coins = (player:GetAttribute("Coins") :: number?) or 0
 		for id, card in cards do
-			local affordable = coins >= card.cost
+			local placed = (player:GetAttribute("Placed_" .. id) :: number?) or 0
+			card.count.Text = string.format(Strings.Votes, placed, card.limit)
+			local full = placed >= card.limit
+			card.count.TextColor3 = if full then Color3.fromRGB(255, 120, 120) else Color3.new(1, 1, 1)
+			local affordable = coins >= card.cost and not full
 			local selected = id == selectedId
 			Kit.setColor(
 				card.button,
@@ -97,11 +110,23 @@ function TowerBar.start()
 				name.Position = UDim2.fromOffset(6, 66)
 				local price = Kit.label(b, `{Strings.Coins} {def.cost}`, UDim2.new(1, -12, 0, 22))
 				price.Position = UDim2.fromOffset(6, 88)
+				local countLabel = Kit.label(b, "", UDim2.fromOffset(44, 18))
+				countLabel.Position = UDim2.new(1, -48, 0, 4)
+				countLabel.ZIndex = 5
 				b.Activated:Connect(function()
 					selectTower(id)
 				end)
-				cards[id] =
-					{ button = b, stroke = stroke, price = price, cost = def.cost, rarity = def.rarity }
+				cards[id] = {
+					button = b,
+					stroke = stroke,
+					price = price,
+					count = countLabel,
+					cost = def.cost,
+					rarity = def.rarity,
+					limit = PlacementConfig.LimitById[id]
+						or PlacementConfig.Limits[def.rarity]
+						or PlacementConfig.DefaultLimit,
+				}
 			end
 		end
 		if firstId then
@@ -112,6 +137,11 @@ function TowerBar.start()
 	end
 	player:GetAttributeChangedSignal("Team"):Connect(rebuild)
 	player:GetAttributeChangedSignal("Coins"):Connect(refreshCards)
+	player.AttributeChanged:Connect(function(name)
+		if string.sub(name, 1, 7) == "Placed_" then
+			refreshCards()
+		end
+	end)
 	-- Secreto: contorno em arco-íris
 	RunService.RenderStepped:Connect(function()
 		local hue = (os.clock() * 0.4) % 1

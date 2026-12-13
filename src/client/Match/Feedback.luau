@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Strings = require(Shared:WaitForChild("Strings")) :: any
 local Theme = require(Shared:WaitForChild("Config"):WaitForChild("Theme")) :: any
+local TowersConfig = require(Shared:WaitForChild("Config"):WaitForChild("Brainrots")) :: any
 local PureFeedback = require(Shared:WaitForChild("Feedback")) :: any
 local Kit = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("Kit")) :: any
 
@@ -276,7 +277,7 @@ function Feedback.showEnd(gui: ScreenGui, info: any)
 	local afterMatch =
 		ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("RequestAfterMatch") :: RemoteEvent
 
-	local frame = Kit.panel(gui, UDim2.fromOffset(440, 360))
+	local frame = Kit.panel(gui, UDim2.fromOffset(440, 470))
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.5)
 	frame.BackgroundColor3 = if won then Kit.themeColor("success") else Kit.themeColor("danger")
@@ -332,6 +333,26 @@ function Feedback.showEnd(gui: ScreenGui, info: any)
 				task.wait(0.04)
 			end
 		end)
+	end
+	-- as 3 torres que mais causaram dano (spec 016)
+	local top = if type(info) == "table" and type(info.top) == "table" then info.top else {}
+	if #top > 0 then
+		line(Strings.TopDamageTitle, 28, 3)
+		for i, entry in top do
+			if i > 3 then
+				break
+			end
+			local def = TowersConfig[entry.towerId]
+			line(
+				string.format(
+					Strings.TopDamageLine,
+					if def then def.name else tostring(entry.towerId),
+					math.floor(entry.damage)
+				),
+				24,
+				3
+			)
+		end
 	end
 
 	local buttons = Instance.new("Frame")

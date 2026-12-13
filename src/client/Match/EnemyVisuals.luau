@@ -7,6 +7,9 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Enemies = require(Shared:WaitForChild("Config"):WaitForChild("Enemies")) :: any
+local Towers = require(Shared:WaitForChild("Config"):WaitForChild("Brainrots")) :: any
+local Strings = require(Shared:WaitForChild("Strings")) :: any
+local Players = game:GetService("Players")
 
 local BOUNCE_HEIGHT = 0.35
 local BOUNCE_RATE = 9 -- rad/s
@@ -19,6 +22,7 @@ type Visual = { part: BasePart, model: Model, yaw: number, last: Vector3, phase:
 local visuals: { [BasePart]: Visual } = {}
 local folder: Folder? = nil
 local started = false
+local lastHiddenCheck = 0
 
 local function templateFor(id: string): (Model?, number)
 	local models = ReplicatedStorage:FindFirstChild("EnemyModels")
@@ -39,6 +43,87 @@ local function templateFor(id: string): (Model?, number)
 		return t, ratio
 	end
 	return nil, 1
+end
+
+-- Ícones sobre os especiais (👻 🦇 🛡), lidos dos atributos do cubo do servidor (spec 016).
+local hiddenParts: { [BasePart]: boolean } = {}
+
+local function decorate(part: Instance)
+	if not part:IsA("BasePart") then
+		return
+	end
+	local icons = ""
+	if part:GetAttribute("Hidden") == true then
+		icons ..= Strings.IconHidden
+		hiddenParts[part] = true
+		part.Destroying:Connect(function()
+			hiddenParts[part] = nil
+		end)
+	end
+	if part:GetAttribute("Flying") == true then
+		icons ..= Strings.IconFlying
+	end
+	if part:GetAttribute("Armor") ~= nil then
+		icons ..= Strings.IconArmor
+	end
+	if icons == "" or part:FindFirstChild("SpecialIcons") then
+		return
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "SpecialIcons"
+	gui.Size = UDim2.fromOffset(70, 36)
+	gui.StudsOffset = Vector3.new(0, part.Size.Y / 2 + 2.5, 0)
+	gui.AlwaysOnTop = true
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Text = icons
+	label.Parent = gui
+	gui.Parent = part
+end
+
+-- Escondido: semitransparente, a menos que uma torre minha com detecção o alcance.
+local function updateHidden()
+	local me = Players.LocalPlayer
+	local models = workspace:FindFirstChild("MatchModels")
+	if models == nil then
+		return
+	end
+	local mine: { { pos: Vector3, range: number } } = {}
+	for _, child in models:GetChildren() do
+		if child:IsA("BasePart") and child:GetAttribute("OwnerId") == me.UserId then
+			local def = Towers[child:GetAttribute("TowerId")]
+			local level = (child:GetAttribute("Level") :: number?) or 1
+			if def and def.detectLevel and level >= def.detectLevel then
+				table.insert(
+					mine,
+					{ pos = child.Position, range = (child:GetAttribute("Range") :: number?) or def.range }
+				)
+			end
+		end
+	end
+	for part in hiddenParts do
+		local seen = false
+		for _, t in mine do
+			if (t.pos - part.Position).Magnitude <= t.range then
+				seen = true
+				break
+			end
+		end
+		local mod = if seen then 0 else 0.7
+		local v = visuals[part]
+		if v then
+			part.LocalTransparencyModifier = 1
+			for _, d in v.model:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.LocalTransparencyModifier = mod
+				end
+			end
+		else
+			part.LocalTransparencyModifier = mod
+		end
+	end
 end
 
 local function drop(part: BasePart)
@@ -93,13 +178,22 @@ function EnemyVisuals.start()
 	task.spawn(function()
 		local models = workspace:WaitForChild("MatchModels")
 		models.ChildAdded:Connect(function(child)
-			task.defer(watch, child) -- o nome já vem certo; espera um frame pelos atributos
+			task.defer(function()
+				decorate(child)
+				watch(child)
+			end) -- o nome já vem certo; espera um frame pelos atributos
 		end)
 		for _, child in models:GetChildren() do
+			decorate(child)
 			watch(child)
 		end
 	end)
 	RunService.RenderStepped:Connect(function(dt)
+		local clock = os.clock()
+		if clock - lastHiddenCheck > 0.2 then
+			lastHiddenCheck = clock
+			updateHidden()
+		end
 		local now = os.clock()
 		for part, v in visuals do
 			if part.Parent == nil then

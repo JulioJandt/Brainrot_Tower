@@ -10,12 +10,35 @@ export type EnemyDef = {
 	boss: boolean?,
 	worldBoss: boolean?,
 	scale: number?,
+	hidden: boolean?, -- só é alvo de torres com detecção (spec 016)
+	flying: boolean?, -- só é alvo de torres aéreas ou com hitsAir
+	armor: number?, -- cada golpe perde este dano (mínimo 1)
+	flyHeight: number?, -- altura visual acima do chão
 }
 
 local Enemies: { [string]: EnemyDef } = {
 	Grunt = { name = "Grunt", health = 30, speed = 6, reward = 10, baseDamage = 1 },
 	Runner = { name = "Runner", health = 20, speed = 11, reward = 12, baseDamage = 1 },
 	Tank = { name = "Tank", health = 150, speed = 3.5, reward = 40, baseDamage = 3 },
+	-- Especiais (spec 016)
+	Fantasminha = { name = "Fantasminha", health = 60, speed = 7, reward = 20, baseDamage = 2, hidden = true },
+	Morcegao = {
+		name = "Morcegão",
+		health = 45,
+		speed = 9,
+		reward = 18,
+		baseDamage = 2,
+		flying = true,
+		flyHeight = 5,
+	},
+	TartarugaBlindada = {
+		name = "Tartaruga Blindada",
+		health = 260,
+		speed = 3,
+		reward = 50,
+		baseDamage = 3,
+		armor = 8,
+	},
 	-- Chefões (paródias originais e divertidas)
 	BossPraia = {
 		name = "Caranguejão Folgado",

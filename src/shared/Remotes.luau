@@ -23,6 +23,9 @@ local Remotes = {
 		"RequestSellTower",
 		"TowerAttacks", -- servidor → todos: ataques do frame, agregados (spec 012)
 		"RequestAfterMatch", -- cliente → servidor: "replay" ou "lobby" depois do fim (spec 015)
+		"RequestSetTargeting", -- cliente → servidor: (uid, modo de alvo) (spec 016)
+		"RequestSkipWave", -- cliente → servidor: voto para pular a espera
+		"RequestSpeed", -- cliente → servidor: voto de velocidade (1 ou 2)
 	} :: { string },
 	Functions = {} :: { string },
 }

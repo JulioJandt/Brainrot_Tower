@@ -7,4 +7,14 @@ function Combat.applyDamage(health: number, damage: number): (number, boolean)
 	return newHealth, newHealth <= 0
 end
 
+-- Blindagem: cada golpe perde `armor` de dano, com no mínimo 1 por golpe. `hits` = golpes do ataque.
+function Combat.mitigate(damage: number, armor: number?, hits: number?): number
+	local a = armor or 0
+	if a <= 0 then
+		return damage
+	end
+	local n = math.max(1, hits or 1)
+	return math.max(n, damage - a * n)
+end
+
 return Combat

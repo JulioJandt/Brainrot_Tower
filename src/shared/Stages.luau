@@ -44,6 +44,19 @@ function Stages.generate(plan: StagesConfig.StagePlan, cfg: GenConfig): { { Wave
 				start = 5,
 			})
 		end
+		if plan.specials then
+			-- especiais em rodízio: fantasminha (4,7,…), morcegão (5,8,…), tartaruga (6,9,…)
+			if w >= 4 and w % 3 == 1 then
+				table.insert(groups, { enemy = "Fantasminha", count = 2 + w // 3, interval = 1.2, start = 2 })
+			elseif w >= 5 and w % 3 == 2 then
+				table.insert(groups, { enemy = "Morcegao", count = 2 + w // 3, interval = 1, start = 2 })
+			elseif w >= 6 and w % 3 == 0 then
+				table.insert(
+					groups,
+					{ enemy = "TartarugaBlindada", count = 1 + w // 4, interval = 2.5, start = 3 }
+				)
+			end
+		end
 		waves[w] = groups
 	end
 	-- chefão: escoltas (crescem com a fase) primeiro, o chefão entra depois

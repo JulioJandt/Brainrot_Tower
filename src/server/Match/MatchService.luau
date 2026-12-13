@@ -44,6 +44,17 @@ local MatchService = {}
 local matchEnded = false
 local currentMap: { mapId: string, stage: number }? = nil
 local afterRequested: { [number]: boolean } = {}
+local lastRequest: { [number]: number } = {} -- limite de pedidos por jogador (remotes da 016)
+local REQUEST_INTERVAL = 0.1 -- 10 pedidos/s
+
+local function allowRequest(player: Player): boolean
+	local now = os.clock()
+	if now - (lastRequest[player.UserId] or -1) < REQUEST_INTERVAL then
+		return false
+	end
+	lastRequest[player.UserId] = now
+	return true
+end
 
 -- Iluminação própria do mapa (spec 015): ServerStorage.Maps.<mapa>.Lighting, se existir.
 -- Filhos Atmosphere/ColorCorrectionEffect/BloomEffect/Sky substituem os do Lighting; os atributos
@@ -168,6 +179,25 @@ local function publishHud(mapState: any)
 	workspace:SetAttribute("BaseMax", mapState.baseMax)
 	workspace:SetAttribute("Wave", mapState.wave)
 	workspace:SetAttribute("WaveTotal", #mapState.stage.waves)
+	workspace:SetAttribute("MatchSpeed", mapState.speed)
+	local count, skipV, speedV = 0, 0, 0
+	for pid in mapState.coins do
+		count += 1
+		if mapState.skipVotes[pid] then
+			skipV += 1
+		end
+		if mapState.speedVotes[pid] == 2 then
+			speedV += 1
+		end
+	end
+	local canSkip = mapState.status == "intermissao"
+		and mapState.wave >= 1
+		and mapState.wave < #mapState.stage.waves
+	workspace:SetAttribute("PlayerCount", count)
+	workspace:SetAttribute("SkipVotes", skipV)
+	workspace:SetAttribute("SpeedVotes", speedV)
+	workspace:SetAttribute("CanSkip", canSkip)
+	workspace:SetAttribute("SkipBonus", Match.skipBonus(mapState))
 	for _, player in Players:GetPlayers() do
 		player:SetAttribute("Coins", mapState.coins[player.UserId] or 0)
 	end
@@ -212,10 +242,12 @@ local function finish(result: string, mapId: string, stage: number)
 					`[brainrot-td] recompensa de {player.Name} não foi salva agora; sai no próximo autosave`
 				)
 			end
-			remote:FireClient(
-				player,
-				{ result = result, stars = if result == "vitoria" then stars else 0, diamonds = diamonds }
-			)
+			remote:FireClient(player, {
+				result = result,
+				stars = if result == "vitoria" then stars else 0,
+				diamonds = diamonds,
+				top = Match.topTowers(state, player.UserId, 3),
+			})
 		end)
 	end
 end
@@ -235,6 +267,8 @@ local function writeTowerAttributes(part: BasePart, t: any)
 	part:SetAttribute("Range", t.range)
 	part:SetAttribute("Spent", t.spent)
 	part:SetAttribute("BrLevel", t.brLevel)
+	part:SetAttribute("Targeting", t.targeting)
+	part:SetAttribute("DamageDealt", math.floor(t.damageDealt))
 end
 
 -- Visual da melhoria: cresce um pouco, brilha e ganha uma estrela em cima.
@@ -292,6 +326,19 @@ local function makeVisual(towerId: string, uid: number, pos: any): Model?
 	return model
 end
 
+-- Cópias em campo de cada brainrot (Player.Placed_<id>): o cartão da hotbar mostra "3/3".
+local function publishCounts(player: Player)
+	if state == nil then
+		return
+	end
+	for id in BrainrotsConfig do
+		local n = Match.countOf(state, player.UserId, id)
+		if player:GetAttribute("Placed_" .. id) ~= n then
+			player:SetAttribute("Placed_" .. id, n)
+		end
+	end
+end
+
 -- Chamado pelo PlacementService (já validados o formato e os números finitos).
 -- A altura é calculada aqui pelo Match; o cliente manda só x e z. Devolve (ok, motivo).
 function MatchService.placeAt(
@@ -310,6 +357,7 @@ function MatchService.placeAt(
 		return false, reason
 	end
 	placed[player.UserId] = (placed[player.UserId] or 0) + 1
+	publishCounts(player)
 	local pos = state.towers[uid].pos
 	local part = makePart(towerId, towerColor(towerId), TOWER_BASE, Vector3.new(pos.x, pos.y + 2.5, pos.z))
 	towerModels[uid] = part
@@ -357,6 +405,7 @@ function MatchService.sell(player: Player, uid: number): boolean
 		warn(`[brainrot-td] venda recusada ({player.Name}, torre {uid}): {reason}`)
 		return false
 	end
+	publishCounts(player)
 	local part = towerModels[uid]
 	towerModels[uid] = nil
 	local visual = towerVisuals[uid]
@@ -469,6 +518,18 @@ local function handleEvent(ev: any)
 			spawned:SetAttribute("HpMax", e.health)
 			spawned:SetAttribute("Hp", e.health)
 		end
+		if spawned then
+			-- ícones e transparência no cliente (spec 016)
+			if e.hidden then
+				spawned:SetAttribute("Hidden", true)
+			end
+			if e.flying then
+				spawned:SetAttribute("Flying", true)
+			end
+			if e.armor then
+				spawned:SetAttribute("Armor", e.armor)
+			end
+		end
 	elseif ev.kind == "kill" or ev.kind == "leak" then
 		if ev.kind == "kill" and type(ev.owner) == "number" then
 			kills[ev.owner] = (kills[ev.owner] or 0) + 1
@@ -559,7 +620,8 @@ function MatchService.start(mapId: string, stageNumber: number, onEnd: (() -> ()
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		if state then
-			state.coins[player.UserId] = nil
+			Match.removePlayer(state, player.UserId)
+			lastRequest[player.UserId] = nil
 		end
 	end)
 	local info, waypoints = loadMap()
@@ -577,6 +639,52 @@ function MatchService.start(mapId: string, stageNumber: number, onEnd: (() -> ()
 	for _, player in Players:GetPlayers() do
 		Match.addPlayer(state, player.UserId)
 	end
+	-- Remotes da spec 016: o servidor valida tudo (dono, modo, intervalo, velocidade).
+	local remotesFolder = ReplicatedStorage:WaitForChild("Remotes")
+	local targetRemote = remotesFolder:WaitForChild("RequestSetTargeting") :: RemoteEvent
+	local remoteConns: { RBXScriptConnection } = {}
+	table.insert(
+		remoteConns,
+		targetRemote.OnServerEvent:Connect(function(player: Player, uid: any, mode: any)
+			if
+				state == nil
+				or type(uid) ~= "number"
+				or type(mode) ~= "string"
+				or not allowRequest(player)
+			then
+				return
+			end
+			local ok = Match.setTargeting(state, player.UserId, uid, mode)
+			if not ok then
+				return
+			end
+			local part = towerModels[uid]
+			local t = state.towers[uid]
+			if part and t then
+				part:SetAttribute("Targeting", t.targeting)
+			end
+		end)
+	)
+	local skipRemote = remotesFolder:WaitForChild("RequestSkipWave") :: RemoteEvent
+	table.insert(
+		remoteConns,
+		skipRemote.OnServerEvent:Connect(function(player: Player)
+			if state ~= nil and allowRequest(player) then
+				Match.voteSkip(state, player.UserId)
+				publishHud(state)
+			end
+		end)
+	)
+	local speedRemote = remotesFolder:WaitForChild("RequestSpeed") :: RemoteEvent
+	table.insert(
+		remoteConns,
+		speedRemote.OnServerEvent:Connect(function(player: Player, n: any)
+			if state ~= nil and type(n) == "number" and allowRequest(player) then
+				Match.voteSpeed(state, player.UserId, n)
+				publishHud(state)
+			end
+		end)
+	)
 	local changedConn = DataService.Changed:Connect(publishTeam)
 	for _, player in Players:GetPlayers() do
 		local profile = DataService.get(player)
@@ -590,12 +698,15 @@ function MatchService.start(mapId: string, stageNumber: number, onEnd: (() -> ()
 		if ended then
 			return
 		end
-		for _, ev in Match.step(state, dt) do
+		for _, ev in Match.step(state, dt * state.speed) do
 			handleEvent(ev)
 			if ev.kind == "vitoria" or ev.kind == "derrota" then
 				ended = true
 				matchEnded = true
 				changedConn:Disconnect()
+				for _, c in remoteConns do
+					c:Disconnect()
+				end
 				heartbeat:Disconnect()
 				publishHud(state)
 				finish(ev.kind, mapId, stageNumber)
@@ -615,10 +726,20 @@ function MatchService.start(mapId: string, stageNumber: number, onEnd: (() -> ()
 		end
 		flushAttacks()
 		publishHud(state)
+		for uid, part in towerModels do
+			local t = state.towers[uid]
+			if t then
+				local dealt = math.floor(t.damageDealt)
+				if part:GetAttribute("DamageDealt") ~= dealt then
+					part:SetAttribute("DamageDealt", dealt)
+				end
+			end
+		end
 		for _, e in state.enemies do
 			local m = models[e.uid]
 			if m then
-				m.Position = Vector3.new(e.pos.x, e.pos.y + m.Size.Y / 2, e.pos.z)
+				local lift = if e.flying then ((EnemiesConfig[e.id] :: any).flyHeight or 0) else 0
+				m.Position = Vector3.new(e.pos.x, e.pos.y + m.Size.Y / 2 + lift, e.pos.z)
 				-- estados para o cliente (só mudam quando o valor muda)
 				setIfChanged(m, "Slowed", state.clock < e.slowUntil and e.stunUntil <= state.clock)
 				setIfChanged(m, "Stunned", state.clock < e.stunUntil)

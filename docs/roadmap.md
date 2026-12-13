@@ -19,7 +19,7 @@ Cada item vira uma spec. Público principal: crianças de 7 a 12 anos. A ordem g
 | 013 ✅ | Modelagem 3D caprichada dos 14 brainrots (visual fiel aos memes, §5 atualizada) | apelo visual |
 | 014 | Modo Infinito + Desafio do Dia + Ranking no lobby | jogar todo dia depois da história |
 | 015 ✅ | Reforma visual completa: interface cartoon, retorno visual, mapas e lobby caprichados | o jogo parecer profissional |
-| 016 | Mecânicas do gênero: alvo da torre, pular onda e 2x, inimigos escondidos/voadores/blindados, limite por torre, estatísticas | profundidade estratégica |
+| 016 ✅ | Mecânicas do gênero: alvo da torre, pular onda e 2x, inimigos escondidos/voadores/blindados, limite por torre, estatísticas | profundidade estratégica |
 | 017 | Índice de coleção (prêmio por completar), login diário de 7 dias, códigos | retenção barata |
 | 018 | Lançamento (beta): ícone, thumbnails, analytics de funil, badges | descoberta + dados reais |
 | 019 | Traços (roleta de bônus, ganhos jogando) + Evolução de brainrot (materiais do Desafio/Infinito) | progressão longa |

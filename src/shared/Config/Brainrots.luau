@@ -13,6 +13,8 @@ export type BrainrotDef = {
 	color: Color,
 	order: number,
 	placement: string, -- "ground" ou "air" (aéreos só em lugares altos, spec 011)
+	detectLevel: number?, -- nível da partida em que passa a detectar escondidos (nil = nunca) (spec 016)
+	hitsAir: boolean?, -- acerta voadores mesmo sendo terrestre
 }
 
 local function def(
@@ -65,8 +67,15 @@ local list: { BrainrotDef } = {
 	def(14, "Arcobaleno", "Girafina Celestina", "Secreto", 1000, 300, 30, 1, 255, 100, 255, "air"),
 }
 
+-- Detecção de inimigos escondidos (nível da partida) e terrestres que acertam voadores (spec 016).
+local DETECT: { [string]: number } =
+	{ Cafezini = 1, Arcobaleno = 1, Dragonelli = 2, Tralelito = 3, Sapatino = 3 }
+local HITS_AIR: { [string]: boolean } = { Pinguelli = true, Tamboreli = true }
+
 local Brainrots: { [string]: BrainrotDef } = {}
 for _, d in list do
+	d.detectLevel = DETECT[d.id]
+	d.hitsAir = HITS_AIR[d.id]
 	Brainrots[d.id] = d
 end
 

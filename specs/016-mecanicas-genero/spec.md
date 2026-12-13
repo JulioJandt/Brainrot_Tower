@@ -1,6 +1,6 @@
 # 016 — Mecânicas clássicas do gênero TD
 
-Status: aprovada
+Status: concluída
 Constituição relevante: §1 (crianças), §2 (servidor autoridade), §5 (mecânicas de gênero, nada copiado)
 
 ## Objetivo
@@ -69,14 +69,14 @@ Dar ao jogador as escolhas que todo tower defense famoso do Roblox tem:
   - `src/server/Match/MatchService.luau`;
   - `src/client/Match/{Hud,TowerPanel,TowerBar,EnemyVisuals,Feedback,TowerAnimator,AttackVfx}.luau`;
   - `docs/studio-layout.md`.
-- Testes: `tests/Targeting.spec.luau`, `tests/Match.spec.luau`, `tests/Combat.spec.luau`, `tests/Waves.spec.luau`.
+- Testes: `tests/Targeting.spec.luau`, `tests/Match.spec.luau`, `tests/Combat.spec.luau`, `tests/Waves.spec.luau`, `tests/Mecanicas016.spec.luau`.
 
 ## Tarefas
-- [ ] T-1 Alvo por torre (puro + remote + seletor).
-- [ ] T-2 Escondido, voador e blindado (puro + config + ondas 3–5).
-- [ ] T-3 Pular onda e 2x, com votos (puro + remotes + HUD).
-- [ ] T-4 Limite por brainrot e estatísticas de dano (puro + HUD + tela de fim).
-- [ ] T-5 (Claude via MCP) Modelos dos 3 inimigos; smoke test.
+- [x] T-1 Alvo por torre (puro + remote + seletor).
+- [x] T-2 Escondido, voador e blindado (puro + config + ondas 3–5).
+- [x] T-3 Pular onda e 2x, com votos (puro + remotes + HUD).
+- [x] T-4 Limite por brainrot e estatísticas de dano (puro + HUD + tela de fim).
+- [x] T-5 (Claude via MCP) Modelos dos 3 inimigos; smoke test.
 
 ## Fora de escopo
 - Gamepass de velocidade 3x: fica para a spec de gamepasses; a 2x é grátis.

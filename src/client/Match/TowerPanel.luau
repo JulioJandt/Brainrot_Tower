@@ -22,13 +22,14 @@ function TowerPanel.start()
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local upgradeRemote = remotes:WaitForChild("RequestUpgradeTower") :: RemoteEvent
 	local sellRemote = remotes:WaitForChild("RequestSellTower") :: RemoteEvent
+	local targetRemote = remotes:WaitForChild("RequestSetTargeting") :: RemoteEvent
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "TowerPanel"
 	gui.ResetOnSpawn = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local frame = Kit.panel(gui, UDim2.fromOffset(250, 220))
+	local frame = Kit.panel(gui, UDim2.fromOffset(250, 330))
 	frame.AnchorPoint = Vector2.new(0.5, 1)
 	frame.Visible = false
 	local layout = Instance.new("UIListLayout")
@@ -46,6 +47,32 @@ function TowerPanel.start()
 	upBtn.LayoutOrder = 3
 	local sellBtn = Kit.button(frame, "", "gold", UDim2.new(1, -16, 0, Theme.MinButtonHeight))
 	sellBtn.LayoutOrder = 4
+	local selected: BasePart? = nil
+	local damageLabel = Kit.label(frame, "", UDim2.new(1, -16, 0, 26))
+	damageLabel.LayoutOrder = 5
+	local modesRow = Instance.new("Frame")
+	modesRow.LayoutOrder = 6
+	modesRow.Size = UDim2.new(1, -16, 0, 64)
+	modesRow.BackgroundTransparency = 1
+	modesRow:SetAttribute("KitSkip", true)
+	modesRow.Parent = frame
+	local modesLayout = Instance.new("UIGridLayout")
+	modesLayout.CellSize = UDim2.new(0.5, -3, 0, 30)
+	modesLayout.CellPadding = UDim2.fromOffset(6, 4)
+	modesLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	modesLayout.Parent = modesRow
+	local modeButtons: { [string]: TextButton } = {}
+	for i, mode in { "primeiro", "ultimo", "forte", "perto" } do
+		local b = Kit.button(modesRow, Strings.TargetModes[mode], "background", UDim2.fromOffset(100, 30))
+		b.LayoutOrder = i
+		modeButtons[mode] = b
+		b.Activated:Connect(function()
+			local part = selected
+			if part then
+				targetRemote:FireServer(part:GetAttribute("TowerUid"), mode)
+			end
+		end)
+	end
 
 	local ring = Instance.new("Part")
 	ring.Name = "RangeRing"
@@ -80,7 +107,6 @@ function TowerPanel.start()
 		highlight.Parent = workspace
 	end
 
-	local selected: BasePart? = nil
 	local renderConn: RBXScriptConnection? = nil
 	local confirming = false
 	local finished = false
@@ -126,6 +152,12 @@ function TowerPanel.start()
 			then Strings.TowerSellConfirm
 			else string.format(Strings.TowerSell, refund)
 		Kit.setColor(sellBtn, if confirming then "danger" else SELL)
+		damageLabel.Text =
+			string.format(Strings.TowerDamage, (part:GetAttribute("DamageDealt") :: number?) or 0)
+		local current = (part:GetAttribute("Targeting") :: string?) or "primeiro"
+		for mode, b in modeButtons do
+			Kit.setColor(b, if mode == current then "gold" else "background")
+		end
 		local range = (part:GetAttribute("Range") :: number?) or def.range
 		ring.Size = Vector3.new(0.2, range * 2, range * 2)
 		ring.CFrame = CFrame.new(part.Position.X, part.Position.Y - part.Size.Y / 2 + 0.1, part.Position.Z)

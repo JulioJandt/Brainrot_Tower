@@ -7,6 +7,8 @@ local Waves = {
 	StartCoins = 100,
 	MinWaves = 14,
 	IntermissionTime = 8,
+	SkipBonusBase = 15, -- moedas por jogador ao pular a espera (spec 016)
+	SkipBonusPerWave = 2,
 	List = {
 		{ { enemy = "Grunt", count = 5, interval = 1.5, start = 0 } },
 		{ { enemy = "Grunt", count = 8, interval = 1.2, start = 0 } },

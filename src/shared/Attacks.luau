@@ -4,8 +4,16 @@ local Config = require("./Config/Attacks")
 local Path = require("./Path")
 local Targeting = require("./Targeting")
 
-export type Enemy = { health: number, distance: number, pos: Path.Vec }
-export type Tower = { pos: Path.Vec, range: number, damage: number }
+export type Enemy = Targeting.Target
+export type Tower = {
+	pos: Path.Vec,
+	range: number,
+	damage: number,
+	mode: string?,
+	level: number?,
+	detectLevel: number?,
+	hitsAir: boolean?,
+}
 export type Hit<E> = { enemy: E, damage: number }
 
 local Attacks = {}
@@ -41,25 +49,23 @@ local function distToRay(p: Path.Vec, origin: Path.Vec, dir: Path.Vec): number
 	return Path.dist(p, closest)
 end
 
--- Inimigos vivos no alcance da torre, do mais avançado para o menos.
+-- Inimigos vivos, visíveis e no alcance, na ordem do modo de alvo da torre.
 local function inRange<E>(tower: Tower, enemies: { E & Enemy }): { E & Enemy }
-	local list = {}
-	for _, e in enemies do
-		if e.health > 0 and Path.dist(tower.pos, e.pos) <= tower.range then
-			table.insert(list, e)
-		end
-	end
-	table.sort(list, function(a, b)
-		return a.distance > b.distance
-	end)
-	return list
+	return Targeting.sorted(tower, enemies, tower.mode)
 end
 
 -- Devolve os acertos {enemy, damage}. Sem alvo no alcance → lista vazia.
-function Attacks.resolve<E>(tower: Tower, enemies: { E & Enemy }, kit: Config.Level): { Hit<E & Enemy> }
-	local target = Targeting.pick(tower, enemies)
+function Attacks.resolve<E>(tower: Tower, all: { E & Enemy }, kit: Config.Level): { Hit<E & Enemy> }
+	local target = Targeting.pick(tower, all, tower.mode)
 	if target == nil then
 		return {}
+	end
+	-- escondidos e voadores que a torre não alcança não entram em nenhum tipo de ataque
+	local enemies: { E & Enemy } = {}
+	for _, e in all do
+		if Targeting.canSee(tower, e, tower.level) then
+			table.insert(enemies, e)
+		end
 	end
 	local damage = tower.damage * (kit.mult or 1) * (kit.hits or 1) * (kit.pulses or 1)
 	local picked: { E & Enemy } = {}
