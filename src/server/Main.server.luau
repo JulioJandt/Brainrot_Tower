@@ -99,7 +99,7 @@ else
 	local function onPlayer(player: Player)
 		if workspace:GetAttribute("ForceMode") == "match" then
 			if config == nil then
-				startMatch("praia", 1) -- teste no Studio: fase 1-1
+				startMatch("praia", tonumber(workspace:GetAttribute("ForceStage")) or 1) -- teste no Studio (ForceStage opcional)
 			end
 			return -- vale para todos os jogadores
 		end
